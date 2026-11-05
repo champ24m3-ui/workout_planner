@@ -17,8 +17,11 @@ takes precedence over historical notes.
 - Run backend commands from the repository root. See
   [docs/TEAM_SETUP.md](docs/TEAM_SETUP.md) for a new machine.
 - Consult [docs/ROADMAP.md](docs/ROADMAP.md) for status and evidence. Tasks 2.1
-  and 2.2 have prior local acceptance; Tasks 2.3–2.5, workout logic and frontend
-  remain unstarted. Agree on the next task's API scope before implementation.
+  and 2.2 have prior local acceptance; Task 2.3 has local demo acceptance on
+  2026-10-31. Task 2.4 manual Program API has local demo acceptance on
+  2026-11-04. Task 2.5 has local demo acceptance on 2026-11-04.
+  Workout logic and frontend remain unstarted.
+  Agree on the next task's API scope before implementation.
 - Keep database, isolated-test, HTTP, user-reported and historical evidence
   distinct. A new clone has not passed tests until checked on that machine.
 - Update `docs/CHANGELOG.md` after completed work, including documentation;

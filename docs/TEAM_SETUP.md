@@ -18,7 +18,10 @@ cd workout_planner
 `AGENTS.md` ด้วย ประวัติแชตและความจำของ AI ในเครื่องเดิมไม่ได้มากับ Git
 
 Task 2.1 และ 2.2 มีหลักฐานการทดสอบเดิมในขอบเขต local demo
-Task 2.3–2.5 และ Frontend ยังไม่เริ่ม ต้องตกลงขอบเขตก่อนเขียน
+Task 2.3 ผ่านการทดสอบในขอบเขต local demo เมื่อ 2026-10-31 ตาม ROADMAP
+Task 2.4 สร้างและเรียกดูโปรแกรมแบบกำหนดเองผ่าน local demo checks เมื่อ 2026-11-04
+Task 2.5 Session/Set Log API ผ่าน local demo checks และแก้ผล review แล้ว เมื่อ 2026-11-04
+Workout Logic และ Frontend ยังไม่เริ่ม ต้องตกลงขอบเขตก่อนเขียน
 
 ## 2. Python และ dependencies
 

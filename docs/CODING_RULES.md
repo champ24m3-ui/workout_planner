@@ -17,7 +17,13 @@ Read README.md and every document under docs/ before changing the project. Inspe
 
 ## Work scope and completion
 
-- Use README.md and ROADMAP.md for current progress and its supporting evidence. Task 2.1 is complete for the local foundation scope; Task 2.2 demo Profile API is implemented; the user supplied an 18-test OK summary; live GET /profile returned 200 with demo data supplied by the user; Codex verified live PATCH/readback and invalid-value rejection; the user-run seven-check MySQL suite passed with a saved JSON report; Task 2.2 is complete for local demo scope; Tasks 2.3–2.5 are not started. Do not reuse old experimental backend files as accepted completed work.
+- Preserve the user's canonical six-phase plan in ROADMAP.md (restored
+  2026-11-05): 26 numbered tasks plus Mini E2E. AI details supplement Phase 3;
+  WL-AI references are supporting checklists, not extra tasks. Preserve
+  Statistics, Auto-regulation and React + Tailwind; API Integration is Task 4.5.
+  Ask before implementing unresolved rules/contracts; plan restoration alone
+  does not authorize starting Task 3.1 or changing schema/identity.
+- Use README.md and ROADMAP.md for current progress and its supporting evidence. Task 2.1 is complete for the local foundation scope; Task 2.2 demo Profile API is implemented; the user supplied an 18-test OK summary; live GET /profile returned 200 with demo data supplied by the user; Codex verified live PATCH/readback and invalid-value rejection; the user-run seven-check MySQL suite passed with a saved JSON report; Task 2.2 is complete for local demo scope; Task 2.3 is complete for the local demo scope (26 isolated tests and 10 disposable-MySQL checks run by Codex on 2026-10-31); Task 2.4 manual Program API is complete for local demo scope (38 isolated tests and 11 disposable-MySQL checks on 2026-11-04); Task 2.5 Session & Set Log API is implemented and locally tested (51 isolated tests and 18 disposable-MySQL checks on 2026-11-04); complete for local demo scope. Do not reuse old experimental backend files as accepted completed work.
 - Implement only the task authorized by the user. Creating documentation does not authorize backend implementation. Do not automatically progress from Task 2.1 to 2.2.
 - Distinguish proposed API design from an approved contract, SQL capability from application behavior, and source completion from successful runtime validation.
 - Do not invent dependency versions, credentials, allowed-value enums, generation rules, load units, or deployment details. Ask when the relevant information is needed.

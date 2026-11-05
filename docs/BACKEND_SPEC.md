@@ -1,6 +1,6 @@
 # Backend specification — Phase 2 planning baseline
 
-Original SQL baseline date: 2026-10-18 (Asia/Bangkok). Current update: Task 2.1 is complete locally from user-run validation: live check passed, unittest OK, and real HTTP/MySQL responses supplied. Task 2.2 demo Profile API is implemented; the user supplied an 18-test OK summary; live GET /profile returned 200 with demo data supplied by the user; Codex verified live PATCH/readback and invalid-value rejection; the user-run seven-check MySQL suite passed with a saved JSON report; Task 2.2 is complete for local demo scope; Tasks 2.3–2.5 are not started.
+Original SQL baseline date: 2026-10-18 (Asia/Bangkok). Current update: Task 2.1 is complete locally from user-run validation: live check passed, unittest OK, and real HTTP/MySQL responses supplied. Task 2.2 demo Profile API is implemented; the user supplied an 18-test OK summary; live GET /profile returned 200 with demo data supplied by the user; Codex verified live PATCH/readback and invalid-value rejection; the user-run seven-check MySQL suite passed with a saved JSON report; Task 2.2 is complete for local demo scope; Task 2.3 is complete for the local demo scope (26 isolated tests and 10 disposable-MySQL checks run by Codex on 2026-10-31); Task 2.4 manual Program API is complete for local demo scope (38 isolated tests and 11 disposable-MySQL checks on 2026-11-04); Task 2.5 Session & Set Log API is implemented and locally tested (51 isolated tests and 18 disposable-MySQL checks on 2026-11-04); complete for local demo scope.
 
 ## Current Task 2.1 implementation
 
@@ -101,7 +101,62 @@ exit on errors, and sanitized query/commit failures. They do not prove real
 MySQL persistence, rollback, or locking. See [manual checks](../backend/README.md#task-22--demo-profile-api).
 
 The sections labeled original or proposed below preserve the earlier planning
-baseline; the current updates supersede them for Tasks 2.1 and 2.2.
+baseline; the current updates supersede them for Tasks 2.1–2.3.
+
+## Task 2.3 — Approved demo equipment and exercise contract
+
+Confirmed and implemented on 2026-10-31 in `backend/equipment.py`. Use the
+existing demo lookup helper and transaction conventions; no caller-selected
+identity, login, account creation, schema or seed changes.
+
+| Route | Successful response (200) |
+| --- | --- |
+| `GET /equipment` | All equipment; does not require a demo user |
+| `GET /user-equipment` | All equipment selected by the demo user |
+| `PATCH /user-equipment` | Complete selection after applying only the supplied additions/removals |
+| `GET /exercises` | All system exercises (NULL creator) and demo-owned exercises |
+| `GET /exercises/eligible` | Visible exercises whose equipment is explicitly selected |
+
+Responses are JSON arrays, ordered by equipment_id or exercise_id ascending,
+without pagination or extra query filters. Equipment rows expose `equipment_id`,
+`equipment_name`, nullable `category`. Exercise rows expose `exercise_id`,
+`exercise_name`, `muscle_group`, `mechanics`, `sfr_category`, `optimal_rep_min`,
+`optimal_rep_max`, `is_stretch`, `equipment_id`, `created_by_user_id`; SQL NULLs
+are retained and existing vocabularies are not rewritten. `is_stretch` is boolean
+or null. No account data or preference data is included.
+
+PATCH body has only `add_equipment_ids` and `remove_equipment_ids`. Each is an
+array of strict positive JSON integers up to 2147483647; an omitted list means
+no operation. At least one ID is required across the two lists. Explicit null,
+unknown keys, repeated IDs within a list, IDs in both lists, booleans, numeric
+strings and floats return 422 before database access. Unknown catalog IDs in
+either operation return 422 with `detail: {message: "Unknown equipment IDs.",
+equipment_ids: [...]}` before any write. Existing additions and valid-but-absent
+removals are successful no-ops. Unmentioned selections retain their link rows.
+
+All user-specific routes return 404 `{"detail":"Demo user not found."}` when
+the demo user is absent. An existing user needs no profile to use these routes.
+Empty catalogs/selections return `[]`. Bodyweight has no implicit selection.
+Eligibility does not apply favorite/excluded, profile, stretch or training rules;
+it is equipment compatibility and visibility only. No custom exercise writes,
+PUT replacement, preferences, program generation or AI integration is included.
+
+PATCH uses `engine.begin()`, locks the demo user first, then validates and locks
+requested catalog rows in ascending ID order. A locking read obtains current
+links; DELETE targets only selected removal IDs and INSERT targets only missing
+additions for that user. Readback is validated before commit; success returns
+after commit. Errors unwind the whole transaction. SQLAlchemy failures return
+sanitized 503 `{"detail":"Database unavailable."}`. Locking serializes requests
+through this endpoint; external database writers must coordinate separately.
+
+Validation: Codex directly ran 26 isolated backend tests (8 new equipment tests)
+and 10 checks against MySQL 8.0.46 in an owned four-table fixture database.
+All passed, including visibility, multi-item deltas, preservation of unmentioned
+links/other users, empty selections, invalid IDs, idempotency, injected failures
+after real DELETE/INSERT, and overlapping requests. Fixture cleanup and compared
+source schema/seed/profile/equipment preservation passed. These are in-process
+HTTP checks, without new network/browser/production acceptance. See
+[instructions](../backend/README.md#task-23--demo-equipment-and-exercise-api).
 
 ## Original implementation status and origin
 
@@ -111,15 +166,119 @@ No HTTP routes, request/response schemas, authentication policy, dependency vers
 
 ## Task boundaries
 
+Task 2.5 update (2026-11-04): the user confirmed live/retrospective
+entry, editing saved results and whole-session deletion with confirmation. The
+[approved contract](superpowers/specs/2026-11-04-session-set-log-api-design.md)
+defines shared incremental/batch session operations against the existing schema.
+The user approved the detailed routes/product rules on 2026-11-04; the
+[implementation plan](superpowers/plans/2026-11-04-session-set-log-api.md) is ready.
+Implemented all eight routes in sessions.py with strict session_models.py inputs.
+POST accepts an optional initial sets batch; later append and header/set PATCH
+preserve omitted values. Ownership/association and per-exercise position checks
+run under the demo-user lock. Edits remain possible after end_time; equipment
+changes do not block retrospective history. Result-only edits preserve legacy
+references; new reference writes recheck program ownership and exercise visibility.
+DELETE of one set preserves siblings; session DELETE requires literal confirm=true
+and permanently cascades its sets, preserving the program. The future frontend
+must supply the actual confirmation dialog.
+
+New actual_weight uses kg; unknown stays null. New datetimes are explicit local
+Asia/Bangkok values with seconds and no offsets. Exact DECIMAL numbers are parsed
+on POST/PATCH; responses use strings/null. Detail is one owner-scoped LEFT JOIN
+ordered by set_log_id; list order is session_date DESC, session_id DESC. Invalid
+input/references return 422, occupied positions 409, missing/other-owner resources
+generic 404 and SQL errors sanitized 503. Writes commit atomically after readback
+(DELETE validates ownership/targets before the atomic deletion).
+
+Full isolated suite: 51 passed. Disposable MySQL suite: 18 passed on MySQL 8.0.46,
+including rollback after real writes/cascade and coordinated races. Fixture cleanup
+and all 11 source table/schema hashes matched. Complete for local demo scope; no network,
+browser, actual outage/failed-commit or production acceptance.
+
+Task 2.4 update (2026-11-04): implemented manual creation and list/detail reads
+for the existing demo identity, with target_weight in kg for new submissions.
+Generation and edit/delete operations are deferred. The
+[approved contract](superpowers/specs/2026-11-04-program-api-design.md) gives exact
+request fields, ranges, null/default rules and responses. POST /programs returns
+201 with committed detail; GET /programs returns headers descending by program_id;
+GET /programs/{program_id} returns detail ordered by day/exercise positions.
+Body unknown keys and invalid values return 422; missing/other-owner program
+returns the same 404; database errors use sanitized 503. New programs need at
+least one visible exercise with explicitly selected equipment. Gapped positions
+and repeated exercises at different positions are allowed. Saved programs remain
+readable after equipment removal. Reads do not include exercise names; match IDs
+against /exercises when needed. New kg values do not establish legacy load units.
+
+Request decimal fields accept JSON numbers and reject numeric strings, booleans,
+nonfinite or out-of-precision tokens before SQL; response decimals are strings.
+Omitted status uses ACTIVE, explicit null stays null, and no enum is invented.
+All writes are atomic; demo-user locking coordinates with equipment PATCH.
+Readback uses a single LEFT JOIN and validates before commit; success follows
+commit. List/detail reads preserve legacy and empty programs faithfully.
+
+Validation: full isolated suite passed 38 tests, including 12 program tests;
+11 synthetic-fixture real-MySQL/in-process HTTP checks passed on MySQL 8.0.46.
+Fixture cleanup and source preservation across all 11 tables/schema passed.
+No network/browser, real server outage/failed-commit or production acceptance.
+See [usage and runner](../backend/README.md#task-24--manual-demo-program-api).
+
 | Task | Planned responsibility | Status |
 | --- | --- | --- |
 | 2.1 | Clean FastAPI setup and database configuration/connection lifecycle | Complete locally: user-reported unittest OK/live check pass, supplied HTTP/MySQL success |
 | 2.2 | Demo Profile API using users and user_profiles | Implemented; isolated suite passed (18 tests, user-supplied summary); live GET /profile 200 confirmed from user-supplied output; live PATCH/readback and invalid-value rejection verified by Codex; seven real-MySQL checks passed (saved user-run report); Task 2.2 complete for local demo scope |
-| 2.3 | Equipment/exercise API using the current catalog and user selections | Not started |
-| 2.4 | Program API using programs and program_exercises | Not started |
-| 2.5 | Session/set-log API using workout_sessions and set_logs | Not started |
+| 2.3 | Equipment/exercise API using the current catalog and user selections | Complete for local demo scope; 26 isolated tests and 10 disposable-MySQL checks passed directly on 2026-10-31 |
+| 2.4 | Manual program creation/list/detail using programs and program_exercises | Complete for local demo scope; 38 isolated tests and 11 disposable-MySQL checks |
+| 2.5 | Session/set-log API using workout_sessions and set_logs | Implemented and locally tested; complete for local demo scope; 51 isolated tests and 18 MySQL checks |
 
 These responsibilities follow the planning outline in the referenced discussion. Detailed operations, paths, and acceptance examples still require task-level agreement. Body measurements, exercise preferences, and custom exercise writes must use existing tables if requested; their precise API scope is not silently added to this outline.
+
+## Planned AI integration boundary
+
+Plan alignment (2026-11-05): preserve the original six phases and 26 tasks.
+AI generation belongs to Task 3.1, filtering/Preferences to 3.2, and parameter
+rules with unknown first target_weight=NULL to 3.3. Tasks 3.4 (estimated
+1RM/Volume) and 3.5 (RPE/RIR Auto-regulation) remain required and unstarted;
+their formulas, missing-data rules, adjustment limits and persistence/API
+contracts require agreement. The proposed division keeps calculations and
+constraint enforcement in the backend; AI may propose or explain within the
+agreed rules. No RPE/RIR conversion or progression formula is implied.
+Preferences storage exists, but its API is not implemented. Program edit/delete
+is not implemented by Task 2.4; adjustment storage must be explicitly designed.
+
+The Mini E2E backend checkpoint remains Mock User → Gen 1 Day Program → Start
+Session → Log 1 Set → Check MySQL. Phase 4 is React + Tailwind, with API
+Integration in Task 4.5. WL-AI-1–7 are supporting checklist references mapped
+to the original tasks in [ROADMAP.md](ROADMAP.md#ai-assisted-workout-program-design),
+not replacement tasks or extra phases. Current demo identity and all existing
+API contracts remain unchanged; no Phase 3 endpoint is authorized by this update.
+
+Planning update (2026-10-25): Workout Logic includes AI-assisted user-data
+analysis and program design. See [the AI work plan](ROADMAP.md#ai-assisted-workout-program-design).
+Gemini is a candidate; provider/model and detailed contracts remain undecided.
+No AI integration or generation endpoint is implemented by this update.
+
+Task 2.3 supplies catalog/user-equipment/candidate APIs. Task 2.4 now supplies
+manual program persistence/reads; automatic generation and edit/delete remain
+outside its accepted scope. The following provider integration remains planned.
+The AI service will prepare inputs from authorized user data and eligible
+catalog rows, request a structured proposal, and pass it through backend
+validation before saving via agreed program operations. Exact methods/paths,
+payloads, error responses, user review/save flow, retries, and fallback behavior
+must be agreed before coding. The current demo Profile API contract is unchanged.
+
+Validate IDs, user visibility, equipment compatibility, ordering, numeric ranges,
+and agreed schedule/time/training rules independently of the model. Preserve
+unknown first load as NULL and make program writes atomic. The model must not
+execute SQL or save unvalidated results. Explanation display/storage requires
+an explicit design; no new schema fields are authorized by this plan.
+
+Keep provider keys server-side in local configuration; add placeholder setup
+instructions only when the configuration contract is agreed. Decide minimum
+outbound data, provider data-use conditions, budget/quota, bounded retries, and
+handling of invalid output/timeouts/unavailability before real user-data use.
+Use synthetic inputs for initial evaluation and record mocked, actual-provider,
+HTTP, and database checks separately. All AI tasks remain Not started;
+Task 2.4 manual program persistence does not establish AI integration acceptance.
 
 ## Suggested organization for review when Task 2.1 begins
 

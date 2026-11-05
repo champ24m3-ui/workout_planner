@@ -1,5 +1,236 @@
 # Changelog
 
+## 2026-11-05 — Prepare current backend and plan for GitHub push
+
+The user explicitly requested pushing the current project to GitHub. Prepared
+the existing Task 2.3–2.5 modules, tests, disposable-MySQL runners, accepted
+design/plan records and synchronized six-phase documentation for a commit on
+main to origin (champ24m3-ui/workout_planner). No new feature or API scope.
+
+Fresh validation: the existing .venv isolated discovery suite passed 51 tests
+(Ran 51 tests in 3.732s, OK) outside the sandbox after its Store Python target
+was inaccessible inside. Fetched origin and confirmed HEAD and origin/main
+had zero divergent commits before creating the publishing commit. Reviewed
+candidate paths/credential patterns; the flagged setup password was a
+documented placeholder. .env, .venv and local test reports remain ignored and
+untracked. Checked candidate whitespace and both original SQL hashes.
+No new MySQL/provider/network-API/browser acceptance is claimed; earlier
+database checks retain their historical scope. GitHub push success must be
+verified against the resulting remote commit, not inferred from this entry.
+
+## 2026-11-05 — Restore the original six phases with AI details
+
+The user supplied the original six-phase plan and selected retaining it with
+AI details. Restored 26 numbered tasks plus the separate Mini E2E checkpoint
+in ROADMAP.md; mapped existing WL-AI-1–7 references into the canonical tasks
+instead of counting them as additional tasks. Preserved Statistics (3.4),
+RPE/RIR Auto-regulation (3.5), React + Tailwind, API Integration (4.5), full
+testing and the Beginner → generate → train/log → adapt demo. Added proposed
+responsibility/acceptance details, explicit missing decisions and the gap
+between the signup flow and current demo-only identity. Provider/model,
+training/statistics/progression rules and later API contracts remain open.
+
+Updated README.md, PROJECT_SPEC.md, BACKEND_SPEC.md and CODING_RULES.md for
+consistency. Earlier source/local acceptance evidence and uncommitted work
+are preserved. Phase 3–6 implementation and Mini E2E remain not started.
+
+Validation: static checks of phase/task counts, AI mapping, local Markdown
+file/section targets, changed-file whitespace and both baseline SQL hashes.
+No runtime/provider/browser/MySQL checks were run for this documentation work;
+no new implementation or acceptance result is established. No application code,
+dependencies, local environment, SQL/schema/seed or database data was changed.
+No commit/push or next feature was performed.
+
+## 2026-11-04 — Complete Task 2.5 Session & Set Log API for local demo
+
+Implemented all eight approved Session routes in backend/sessions.py with
+backend/session_models.py input/response contracts; registered the router in
+backend/main.py. Users may record live, retrospectively or with mixed entry,
+edit saved headers/sets after training, delete one set or permanently delete an
+owned session with literal confirm=true. Deletion cascades only that session's
+sets; original programs remain. New actual_weight uses kg, new times are explicit
+Asia/Bangkok wall values with seconds. No schema, seed, existing contract,
+credential, dependency, environment, frontend, AI or later-feature changes.
+
+Added backend/tests/test_sessions.py and backend/verify_session_mysql.py. Updated
+README/backend README, AGENTS, PROJECT_SPEC, BACKEND_SPEC, ROADMAP, CODING_RULES,
+DATABASE, DATA_DICTIONARY, TEAM_SETUP and the Session design/plan/ledger. Preserved
+earlier uncommitted work; no commit/push performed.
+
+Actual validation with the existing .venv outside the sandbox (sandbox access
+to Store Python was denied): 12 new HTTP tests first failed for missing routes;
+the final complete isolated suite passed 51 tests, including 13 Session tests.
+The eight-table synthetic MySQL 8.0.46 runner passed 18 checks for actual
+persistence, ownership/associations, planned/ad hoc keys, decimals/null/defaults,
+partial edits, time rules, equipment-independent history, scoped/cascading
+deletes, rollback after actual INSERT/UPDATE/DELETE with injected errors, and
+coordinated duplicate/nonoverlapping appends, edits and delete/append in both orders.
+Latest saved report swp_session_test_1f60d92f90a945ccbac3114639847160.json records
+passed true, no failures/errors, owned fixture removed and all 11 source table
+schema/data hashes unchanged. Both SQL copies retain the baseline SHA-256.
+
+Added a failing real-MySQL regression before fixing new-reference writes through
+a legacy foreign-program header. Independent review then identified one Important
+legacy-unlink repair issue and no Critical/Minor issues; a new isolated regression
+failed before the localized fix. Final 51-test isolated and 18-check MySQL runs
+passed with legacy child/result preservation. Reviewer independently ran the
+earlier 12 Session HTTP tests, inspected saved MySQL evidence, and did not run
+the final fix or MySQL again; final fix acceptance is the executed regressions.
+No network/browser, actual outage/failed commit, frontend dialog or production
+acceptance is claimed. Task 2.5 is complete within the approved local demo scope.
+
+## 2026-11-04 — Approve Task 2.5 design and prepare implementation plan
+
+The user approved the Session & Set Log design, including its proposed detailed
+routes, kg/local-time conventions, incremental/batch writes, edits, individual-set
+deletion and confirmed permanent session deletion. Marked the design approved,
+added docs/superpowers/plans/2026-11-04-session-set-log-api.md and updated ROADMAP
+and BACKEND_SPEC. Planned native implementation preserves the existing dirty
+checkout, machine-local environment, schema and seed; no scope expansion.
+
+Validation: inspected existing program HTTP/model/runner conventions; self-reviewed
+plan coverage, interfaces and failure cases. No application code or database
+changes or new runtime pass are established by plan preparation.
+
+## 2026-11-04 — Draft Task 2.5 Session & Set Log API scope
+
+The user requested both during-workout and post-workout entry, permitted editing
+saved results and selected permanent session deletion with confirmation. Added
+docs/superpowers/specs/2026-11-04-session-set-log-api-design.md and linked the draft
+from ROADMAP.md and BACKEND_SPEC.md. The draft distinguishes confirmed needs from
+proposals for routes, kg, local times, individual-set deletion, duplicate/reference
+rules and future UI confirmation. Detailed design approval remains pending.
+
+Validation for this documentation work: source/schema and existing-contract
+inspection, independent builder review (no important unanswered questions),
+changed Markdown whitespace, local link targets and
+original SQL SHA-256 checks. No application code, runtime test, database write,
+credential, environment, dependency, schema or seed change. Existing uncommitted
+work is preserved; Task 2.5 implementation and runtime validation are not started.
+
+## 2026-11-04 — Complete Task 2.4 manual Program API for local demo
+
+Implemented POST /programs and list/detail GETs in backend/programs.py and
+registered the router in backend/main.py. User approved the detailed design and
+native execution plan. Added exact-decimal JSON parsing scoped to this router,
+strict input/date/precision checks, owner and equipment/visibility checks,
+atomic header/prescription insertion, default/null preservation and joined
+readback. New loads use kg; unknown loads remain null; legacy units unverified.
+No generation, edit/delete, Task 2.5, authentication, schema or seed changes.
+
+Added backend/tests/test_programs.py and backend/verify_program_mysql.py. Updated
+README.md, backend/README.md, AGENTS.md, BACKEND_SPEC.md, PROJECT_SPEC.md,
+ROADMAP.md, CODING_RULES.md, DATABASE.md, DATA_DICTIONARY.md, TEAM_SETUP.md and
+the design/plan/progress documents for accepted scope and evidence. Prior
+uncommitted Task 2.3/AI changes were preserved; no commit/push was performed.
+
+Validation directly executed with the existing .venv: new HTTP tests first
+failed for missing routes; full isolated discovery then passed 36 tests (10
+new program tests). Eleven real-MySQL/in-process HTTP checks passed on MySQL
+8.0.46 in an owned six-table synthetic fixture, covering persistence, exact
+decimals/nulls, owner scoping, visibility/compatibility, input rejection,
+legacy/empty reads, rollback after real INSERTs with injected errors, concurrent
+creates, and equipment changes racing creation in both orders. Saved local
+report swp_program_test_80a9cdf91db642b4bc21ebc6f7434d42.json records passed true,
+fixture removed and all 11 compared source tables/schema unchanged. Both SQL
+copies retain the baseline SHA-256. No network/browser, actual server outage,
+failed-commit, AI or production acceptance is claimed. Final independent code
+review found two important issues: decimal parser exceptions on extreme
+exponents and inaccurate numeric request OpenAPI schemas. Added two regression
+tests, observed both fail before fixes, then fixed both. The final full isolated
+suite passed 38 tests (12 program tests). No deferred minor findings remain.
+These parser/schema-only fixes did not alter database queries/transactions;
+the earlier 11-check MySQL evidence retains its stated scope. Review details
+are recorded in the execution ledger.
+
+## 2026-11-04 — Record design approval and prepare Task 2.4 implementation plan
+
+The user approved the detailed manual Program API design. Marked the design
+approved, added docs/superpowers/plans/2026-11-04-program-api.md with contract,
+atomic-write, isolated/real-MySQL and review tasks, and updated ROADMAP.md and
+BACKEND_SPEC.md. Execution-method selection and plan review are pending.
+
+Actual validation: the existing .venv unittest discovery passed all 26 tests
+outside the sandbox after the sandbox attempt failed to access Store Python.
+These validate existing code only, not Task 2.4. Reviewed plan coverage, changed
+Markdown whitespace, local link targets and baseline SQL hashes. No Program API
+code, database write or Task 2.4 runtime acceptance is claimed.
+
+## 2026-11-04 — Draft Task 2.4 manual Program API contract
+
+The user selected manual program creation, list and detail reads, the existing
+demo identity, equipment-compatible prescriptions, and kg for target_weight.
+Generation, edits and deletes are deferred. Added
+docs/superpowers/specs/2026-11-04-program-api-design.md with proposed detailed
+contracts, atomic persistence, ownership/visibility, null/decimal rules and a
+validation plan. Updated BACKEND_SPEC.md and ROADMAP.md to distinguish the
+confirmed high-level scope from proposed details pending user approval.
+
+Validation: reviewed existing program DDL, current demo/equipment source and
+documentation; checked the changed Markdown whitespace and local link targets.
+No Program API code, runtime test, database write or completion claim is included.
+Prior uncommitted work is retained. Task 2.4 implementation and Task 2.5 remain
+not started.
+
+## 2026-10-31 — Complete Task 2.3 local demo Equipment & Exercise API
+
+Implemented GET /equipment, GET/PATCH /user-equipment, GET /exercises and
+GET /exercises/eligible using the existing demo lookup. The user approved
+multi-item addition/removal lists in one atomic PATCH, preserving unmentioned
+links. Repeated additions/absent removals are no-ops; duplicates, overlapping
+lists, unknown IDs and malformed input reject the whole request. Exercise reads
+limit visibility to system/own rows, with explicit equipment matching for eligible
+rows. Bodyweight is not implicit. No schema/seed/Profile contract, .env, dependency
+or environment changes; no custom writes, preferences, AI or later API tasks.
+
+Added backend/equipment.py, backend/tests/test_equipment.py and
+backend/verify_equipment_mysql.py; registered the router in backend/main.py.
+Updated README.md, backend/README.md, AGENTS.md, docs/BACKEND_SPEC.md,
+docs/PROJECT_SPEC.md, docs/ROADMAP.md, docs/CODING_RULES.md, docs/DATABASE.md,
+docs/DATA_DICTIONARY.md, docs/TEAM_SETUP.md and this changelog for the contract,
+usage, evidence and current status. Existing 2026-10-25 AI-planning changes in
+the working tree were retained. Historical validation entries remain historical.
+
+Validation directly run by Codex in the existing .venv (Python 3.13.14):
+unittest discovery passed 26 tests, including 8 new equipment tests; the new
+disposable MySQL runner passed 10 checks on MySQL 8.0.46. Real-MySQL checks
+include multi-item changes, visibility/compatibility, nullable fields, invalid
+input, preservation, idempotency, missing user, empty selections, rollback after
+actual DELETE/INSERT execution with injected application errors, and overlapping
+requests. Report swp_equipment_test_1959c48d65e44e24a4220272271d68e7.json records
+fixture cleanup and unchanged compared source schema/seed/demo-profile/all-user
+equipment data. Both original SQL copies retain baseline SHA-256. Also reviewed
+diff/whitespace, Markdown targets and consistency of current status statements.
+
+Task 2.3 is complete for local demo scope. These are fake-database and real-MySQL
+in-process HTTP checks, without new Uvicorn/network/browser/production acceptance.
+The MySQL fixture uses synthetic data and four exact baseline table definitions;
+it does not re-import or certify all 301 seed rows. Task 2.4–2.5 and later stages
+remain not started. No real server outage/failed-commit pass is claimed.
+
+## 2026-10-25 — Add AI-assisted workout program design to the plan
+
+At the user's request, added AI-assisted analysis of user data and personalized
+workout program design under Workout Logic. Added WL-AI-1 through WL-AI-7 for
+requirements/evaluation, input preparation, provider integration, backend
+validation, persistence/UI integration, failure/usage handling, and acceptance.
+All AI tasks remain Not started. Gemini is a candidate; provider/model, free-tier
+suitability, budget, data handling, training rules, API contracts, and review/save
+behavior require agreement before implementation.
+
+Changed README.md, docs/PROJECT_SPEC.md, docs/ROADMAP.md,
+docs/BACKEND_SPEC.md, and docs/CHANGELOG.md. Recorded dependencies on equipment,
+program, and conditional history APIs, along with frontend/integration/testing
+and deployment follow-up. Existing task numbers and acceptance evidence remain
+unchanged; Tasks 2.3–2.5 are not started.
+
+Validation: static diff/whitespace review, local Markdown file/section link
+checks in the changed documents, AI task/status consistency checks, and
+SHA-256 comparison of both original SQL copies against the recorded baseline.
+No application code, dependencies, local .env, schema, seed, or live data was
+changed. No runtime tests, real AI requests, or program-quality/safety acceptance
+were performed; adding a plan does not establish an implementation pass.
+
 ## 2026-10-24 — Prepare GitHub repository and teammate handoff
 
 Retained existing backend source, tests, requirements, both identical SQL copies,

@@ -1,12 +1,12 @@
 # Data dictionary
 
-Original SQL baseline date: 2026-10-18 (Asia/Bangkok). Source: `Project_add_Equipment.sql`, read in full including embedded Tasks 1.4 and 1.5. Phase 1 SQL implementation is complete in source; the user reports T01–T14 passed, but saved results were not independently reviewed here. Task 2.1 is complete for the local backend foundation scope from user-run validation and supplied HTTP/MySQL responses; Task 2.2 demo Profile API is implemented; the user supplied an 18-test OK summary; live GET /profile returned 200 with demo data supplied by the user; Codex verified live PATCH/readback and invalid-value rejection; the user-run seven-check MySQL suite passed with a saved JSON report; Task 2.2 is complete for local demo scope; Tasks 2.3–2.5 are not started. Field definitions below describe the unchanged SQL baseline. See [current project progress](ROADMAP.md).
+Original SQL baseline date: 2026-10-18 (Asia/Bangkok). Source: `Project_add_Equipment.sql`, read in full including embedded Tasks 1.4 and 1.5. Phase 1 SQL implementation is complete in source; the user reports T01–T14 passed, but saved results were not independently reviewed here. Task 2.1 is complete for the local backend foundation scope from user-run validation and supplied HTTP/MySQL responses; Task 2.2 demo Profile API is implemented; the user supplied an 18-test OK summary; live GET /profile returned 200 with demo data supplied by the user; Codex verified live PATCH/readback and invalid-value rejection; the user-run seven-check MySQL suite passed with a saved JSON report; Task 2.2 is complete for local demo scope; Task 2.3 is complete for the local demo scope (26 isolated tests and 10 disposable-MySQL checks run by Codex on 2026-10-31); Task 2.4 manual Program API is complete for local demo scope (38 isolated tests and 11 disposable-MySQL checks on 2026-11-04); Task 2.5 Session & Set Log API is implemented and locally tested (51 isolated tests and 18 disposable-MySQL checks on 2026-11-04); complete for local demo scope. Field definitions below describe the unchanged SQL baseline. See [current project progress](ROADMAP.md).
 
 ## Conventions
 
 Types, nullability, defaults, and constraints below are taken from the DDL. All primary keys are auto-increment INTs and implicitly NOT NULL. All fields without NOT NULL or a primary key remain nullable, even when they have a default. A dash in Default means no explicit DEFAULT clause, not an application fallback. DECIMAL values must retain declared precision and scale; do not silently substitute floating-point calculations for stored values.
 
-Field meanings follow names and source comments. RPE means rating of perceived exertion; RIR means repetitions in reserve. The SQL defines ranges but no conversion between them. The SFR field stores fatigue labels; no stimulus-to-fatigue calculation is implemented. Weight_kg explicitly names kilograms; target_weight and actual_weight do not explicitly declare a unit. Confirm their API unit before implementation.
+Field meanings follow names and source comments. RPE means rating of perceived exertion; RIR means repetitions in reserve. The SQL defines ranges but no conversion between them. The SFR field stores fatigue labels; no stimulus-to-fatigue calculation is implemented. Weight_kg explicitly names kilograms; target_weight and actual_weight do not explicitly declare a unit in SQL. New Task 2.4 target_weight and Task 2.5 actual_weight submissions use kg under approved API contracts; legacy units remain unverified.
 
 For each table, exact table-level constraints are reproduced after its column table. Inline primary and unique constraints are included in the column Key column. No extra enum or business constraint is implied.
 
@@ -183,7 +183,7 @@ Ordered exercise prescriptions inside program days. Source DDL: lines 235–293.
 | `target_sets` | `INT` | No | — | — | Required positive prescribed set count. |
 | `rep_min` | `INT` | No | — | — | Required positive prescribed lower rep bound. |
 | `rep_max` | `INT` | No | — | — | Required prescribed upper rep bound; >= rep_min. |
-| `target_weight` | `DECIMAL(5,2)` | Yes | — | — | Optional prescribed load; NULL for an unknown first baseline; >= 0 when present. Unit not explicitly declared in SQL. |
+| `target_weight` | `DECIMAL(5,2)` | Yes | — | — | Optional prescribed load; NULL for an unknown first baseline; >= 0 when present. SQL has no unit; Task 2.4 new submissions use kg. Legacy units remain unverified. |
 | `target_rpe` | `DECIMAL(3,1)` | Yes | — | — | Optional prescribed rating of perceived exertion; 1–10. |
 | `target_rest_seconds` | `INT` | Yes | — | — | Optional prescribed rest duration in seconds; >= 0. |
 
@@ -235,7 +235,7 @@ Actual per-set results, including ad hoc exercise sets. Source DDL: lines 332–
 | `program_exercise_id` | `INT` | Yes | — | FK | Optional planned exercise link; NULL supports an exercise outside a program; ON DELETE SET NULL. |
 | `exercise_id` | `INT` | No | — | FK | Reference to the associated exercises row. |
 | `set_number` | `INT` | No | — | — | Required positive set ordinal; not UNIQUE in DDL. |
-| `actual_weight` | `DECIMAL(5,2)` | Yes | — | — | Optional actual load, e.g. NULL for Push-up/Pull-up; >= 0 when present. Unit not explicitly declared in SQL. |
+| `actual_weight` | `DECIMAL(5,2)` | Yes | — | — | Optional actual load, e.g. NULL for Push-up/Pull-up; >= 0 when present. SQL declares no unit; new Task 2.5 submissions use kg; legacy units remain unverified. |
 | `actual_reps` | `INT` | No | — | — | Required actual repetitions; zero is allowed. |
 | `rpe` | `DECIMAL(3,1)` | Yes | — | — | Optional actual rating of perceived exertion; 1–10. |
 | `rir` | `INT` | Yes | — | — | Optional repetitions in reserve; integer >= 0; no upper limit or RPE conversion is declared. |

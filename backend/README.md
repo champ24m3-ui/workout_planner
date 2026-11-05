@@ -1,9 +1,13 @@
-# Backend — Foundation and demo Profile API
+# Backend — Foundation, demo Profile, Equipment, Exercise and Program APIs
 
 Implemented: synchronous FastAPI + SQLAlchemy + PyMySQL, local configuration,
 liveness/readiness endpoints, connection disposal at shutdown, and the Task 2.2
-demo Profile API. No ORM models, schema initialization, migrations, or seeding
+demo Profile API, Task 2.3 equipment/exercise APIs and Task 2.4 manual Program API. No ORM models, schema initialization, migrations, or seeding
 are included. Task 2.1 is locally accepted; Task 2.2 isolated suite passed (18 tests, user-supplied summary); live GET /profile returned 200 with demo data supplied by the user; Codex verified live PATCH/readback and invalid-value rejection; the user-run seven-check MySQL suite passed with a saved JSON report; Task 2.2 is complete for local demo scope.
+
+Task 2.3 is complete for local demo scope as of 2026-10-31: Codex directly ran
+26 isolated backend tests and 10 disposable real-MySQL checks, all passing.
+Details below distinguish these new in-process results from historical evidence.
 
 ## Task 2.1 verification evidence and limits
 
@@ -100,6 +104,89 @@ all user data, Task 1.5 results, or a real HTTP network connection.
 Implementation references: [FastAPI lifespan](https://fastapi.tiangolo.com/advanced/events/),
 [SQLAlchemy engine configuration](https://docs.sqlalchemy.org/en/20/core/engines.html),
 [python-dotenv](https://bbc2.github.io/python-dotenv/).
+
+## Task 2.3 — Demo Equipment and Exercise API
+
+Use the same server and local demo identity as the Profile API. No profile is
+required for equipment selection. Read the real equipment IDs first; numbers
+in examples are illustrative and are not seed constants.
+
+| Route | Result |
+| --- | --- |
+| `GET /equipment` | All equipment rows |
+| `GET /user-equipment` | Current demo user's selected equipment |
+| `PATCH /user-equipment` | Apply additions/removals atomically; return complete latest selection |
+| `GET /exercises` | System and demo-owned exercises |
+| `GET /exercises/eligible` | Visible exercises compatible with explicitly selected equipment |
+
+All successful responses are 200 JSON arrays ordered by ID ascending. See
+[response fields and detailed validation](../docs/BACKEND_SPEC.md#task-23--approved-demo-equipment-and-exercise-contract).
+
+Example PATCH body:
+
+```json
+{
+  "add_equipment_ids": [31, 45],
+  "remove_equipment_ids": [23]
+}
+```
+
+Only those links change; unmentioned equipment stays selected. Either list may
+be omitted or empty, but at least one ID across both lists is required. Existing
+additions and absent removals succeed without duplicate links. IDs must be
+strict positive integers within SQL INT range. Duplicate IDs within a list,
+overlap between lists, unknown catalog IDs, nulls and extra body fields return
+422 without a partial write. Missing demo user returns 404; database failures
+return sanitized 503. Removing a selection changes only `user_equipment` links,
+not master equipment, exercises, programs or history. Bodyweight must be selected
+explicitly; removing all selected IDs yields `[]` for eligible exercises.
+Exercise reads do not apply preferences, goals, stretch rules or AI ranking.
+
+After restarting Uvicorn to load the new routes, read-only examples:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/equipment
+Invoke-RestMethod http://127.0.0.1:8000/user-equipment
+Invoke-RestMethod http://127.0.0.1:8000/exercises/eligible
+```
+
+Use Swagger at `/docs` for an intentional PATCH with actual catalog IDs.
+No PUT replacement or custom-exercise/preference write endpoints are included.
+
+### Task 2.3 validation and disposable MySQL checks
+
+From the repository root, using the existing environment:
+
+```powershell
+# Fake-database HTTP and regression checks; no real MySQL writes.
+.\.venv\Scripts\python.exe -m unittest discover -s backend/tests -v
+
+# Creates a random-name fixture DB and drops only that owned DB after testing.
+.\.venv\Scripts\python.exe -m backend.verify_equipment_mysql
+```
+
+The second command needs CREATE/DROP database privileges. It reads source schema,
+seed, demo profile and all user-equipment links for hash comparison. It extracts
+only the exact users/equipment/user_equipment/exercises CREATE TABLE statements
+into a newly created `swp_equipment_test_<random hex>` database, checks InnoDB,
+and uses synthetic fixture data. It does not execute the baseline DROP/USE/seed
+script, change `.env`, or write the configured source database. Avoid concurrent
+source data edits while comparing hashes. If cleanup fails, the JSON report
+identifies the owned fixture database to remove; never substitute the source DB.
+
+Direct results on 2026-10-31: 26 isolated tests passed (8 new equipment tests),
+then all 10 disposable-MySQL checks passed on MySQL 8.0.46. The latter covers
+nullable catalogs, visibility, eligibility, multi-item deltas, unmentioned/other
+user preservation, idempotency, invalid input, empty selections, missing user,
+rollback after real DELETE/INSERT execution, and two overlapping delta requests.
+Report: `test-results/swp_equipment_test_1959c48d65e44e24a4220272271d68e7.json`
+(local/ignored). It records `passed: true`, `tests_run: 10`, no failures/errors,
+`test_database_removed: true`, and
+`source_schema_seed_profile_and_equipment_unchanged: true`.
+
+These tests use in-process HTTP; no new Uvicorn/network, browser, production
+authentication, real server outage or failed-commit acceptance is claimed.
+They validate synthetic fixtures, not a fresh import of all 301 seed exercises.
 
 ## Task 2.2 — Demo Profile API
 
@@ -220,3 +307,197 @@ real server outage/commit-failure testing, or full application acceptance.
 
 References: [SQLAlchemy cursor events](https://docs.sqlalchemy.org/en/20/core/events.html#sqlalchemy.events.ConnectionEvents.after_cursor_execute)
 and [MySQL locking reads](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html).
+## Task 2.4 — Manual demo Program API
+
+Implemented on 2026-11-04 for the existing demo@gmail.com identity:
+
+| Route | Success |
+| --- | --- |
+| POST /programs | 201, complete saved header and prescriptions |
+| GET /programs | 200, owned headers descending by program_id; [] when empty |
+| GET /programs/{program_id} | 200, owned header and prescriptions ordered by day/exercise |
+
+No edit/delete or automatic generation is included. Read the
+[approved field contract](../docs/superpowers/specs/2026-11-04-program-api-design.md)
+for complete ranges, defaults and null rules. New load values use kg; unknown
+load is null. Legacy rows' load units are not established by this API.
+Decimal request values must be JSON numbers, while response decimal values
+are exact strings such as "10.25" and "7.5". Do not send numeric strings.
+
+First use GET /exercises/eligible to obtain a real eligible exercise_id, then
+replace 101 in this example (101 is an example, not a seed-ID guarantee):
+
+```json
+{
+  "program_name": "Home program",
+  "exercises": [
+    {
+      "exercise_id": 101,
+      "day_order": 1,
+      "exercise_order": 1,
+      "target_sets": 3,
+      "rep_min": 8,
+      "rep_max": 12,
+      "target_weight": null,
+      "target_rpe": 7.5,
+      "target_rest_seconds": 90
+    }
+  ]
+}
+```
+
+Use the existing server/Swagger instructions in this file to submit this JSON. The
+whole program is committed together, or rolled back on failure. Every requested
+exercise must be system/demo-owned and compatible with explicitly selected
+equipment at creation. Bodyweight is explicit. Equipment changes later do not
+rewrite saved programs. Reads return exercise IDs and prescriptions; use
+/exercises to match current visible names if needed.
+
+Dates use YYYY-MM-DD within 1000-01-01 through 9999-12-31. Orders/sets/reps are
+positive strict integers; duplicate day/exercise positions are rejected, gaps
+and repeated exercise IDs at different positions are allowed. Omitted status
+uses ACTIVE, explicit null stays null. Names may repeat. Every POST creates a
+new program; there is no retry deduplication guarantee. The API checks data and
+equipment, not training quality, schedule, volume or duration recommendations.
+
+Invalid requests return 422, missing demo user/program returns 404, and another
+user's program gets the same generic program 404. SQL errors return sanitized
+503. List/detail do not require a profile; existing empty/nullable programs are
+read faithfully.
+
+Verification from repository root, using the existing .venv:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s backend/tests -v
+.\.venv\Scripts\python.exe -m backend.verify_program_mysql
+```
+
+The second command requires CREATE/DROP DATABASE privileges. It creates only an
+owned random-name swp_program_test_ fixture, extracts six unchanged CREATE TABLE
+definitions, requires InnoDB, and seeds synthetic data. It never runs the reset
+SQL or writes source data. It removes its own fixture and hashes all 11 source
+tables/schema before/after; cleanup or source mismatch fails acceptance.
+
+Codex ran 38 isolated tests (12 new program tests) and 11 real-MySQL checks on
+MySQL 8.0.46; all passed. MySQL checks include exact decimals/nulls, visibility,
+owner scoping, ordering/dates, saved reads after equipment removal, rollback
+after real header/child inserts with injected errors, concurrent creates and
+creation/removal in both orders. Saved local report:
+backend/test-results/swp_program_test_80a9cdf91db642b4bc21ebc6f7434d42.json.
+Fixture cleanup and compared source preservation passed. These are synthetic
+fixture/in-process HTTP checks, without new network/browser, real outage or
+production authentication acceptance. Reports remain local/ignored.
+
+## Task 2.5 — Demo Session & Set Log API
+
+Implemented for demo@gmail.com against the unchanged schema. The same history
+supports recording during training, after training or a mixture. No profile is
+required. Use the existing Uvicorn/Swagger instructions; restart the server if
+it was running before these routes were added.
+
+| Route | Success |
+| --- | --- |
+| POST /sessions | 201, full detail; optional initial sets, omission means [] |
+| GET /sessions | 200, owned headers ordered by session_date DESC, session_id DESC |
+| GET /sessions/{session_id} | 200, header and sets ordered by generated set_log_id |
+| PATCH /sessions/{session_id} | 200, full detail after partial header correction |
+| POST /sessions/{session_id}/sets | 201, full detail after appending one or more sets |
+| PATCH /sessions/{session_id}/sets/{set_log_id} | 200, full detail after partial set correction |
+| DELETE /sessions/{session_id}/sets/{set_log_id} | 204, empty body; siblings remain, no renumbering |
+| DELETE /sessions/{session_id}?confirm=true | 204, empty body; session and all its sets permanently removed |
+
+Read the [approved field contract](../docs/superpowers/specs/2026-11-04-session-set-log-api-design.md)
+for complete validation rules. POST always creates a new session, even on the
+same date; there is no retry deduplication/idempotency-key guarantee.
+
+For live entry, POST /sessions with a date and optional known start time:
+
+```json
+{"session_date":"2026-11-04","start_time":"2026-11-04T18:00:00"}
+```
+
+Use the generated session_id from the response. Obtain a visible exercise_id
+from GET /exercises; 101 below is an example and must be replaced, not a fixed
+seed ID. POST /sessions/{session_id}/sets to save one set or a batch:
+
+```json
+{
+  "sets": [
+    {"exercise_id":101,"set_number":1,"actual_reps":12,"actual_weight":10.25,"rpe":7.5}
+  ]
+}
+```
+
+For retrospective entry, include that same sets array with session_date,
+optional start_time/end_time and optional program_id in the initial POST.
+Mixed entry may append the remaining sets later, including after end_time.
+Set end_time using PATCH /sessions/{session_id}, e.g.:
+
+```json
+{"end_time":"2026-11-04T19:00:00"}
+```
+
+Correct results with PATCH /sessions/{session_id}/sets/{set_log_id}, e.g.
+`{"actual_reps":10}`. PATCH only changes supplied fields; null clears nullable
+fields, not required reps/date/IDs. Missing completed uses SQL TRUE on creation;
+explicit false or null stays false or null. No results are copied from targets,
+no other sets are marked complete, and program prescriptions stay unchanged.
+
+New actual_weight uses kg, 0–999.99 with up to two decimals; null means unknown
+or not applicable and differs from zero. RPE is 1–10 with one decimal. Request
+decimals must be JSON numbers; responses are exact decimal strings/null.
+Do not feed returned decimal strings directly back as numeric request fields.
+Reps/rest/RIR allow zero. Dates use YYYY-MM-DD and new datetimes use
+YYYY-MM-DDTHH:MM:SS as Asia/Bangkok wall time without offsets/fractions. Year
+range: 1000–9999. start_time must be on session_date, end must not precede start,
+and overnight workouts are allowed. Missing times remain unknown, not automatic
+clock values; there is no stored active/finished status or inferred duration.
+
+Session programs must belong to the demo user. A planned set additionally
+references a matching prescription/exercise in that program. A null planned
+link permits ad hoc sets with or without a program. New/changed references must
+be visible (system or demo-owned); currently selected equipment is not required
+for history. Result-only edits preserve historical references. Explicitly clear
+planned set links before unlinking/changing an incompatible session program;
+legacy foreign-program links can be repaired without deleting recorded results.
+
+One planned prescription or ad hoc exercise cannot reuse its set_number within
+a session. Duplicate positions within a submitted batch return 422; collision
+with saved positions returns 409. Different planned positions and ad hoc groups
+remain distinct; gaps are allowed. Legacy duplicates remain readable and may
+receive edits that do not change their key.
+
+Before whole-session deletion, GET detail supplies its date and current set count.
+The caller must explicitly send literal confirm=true; omission/false/1/True
+returns 422 without deletion. This is the API safeguard. The later frontend must
+show the confirmation dialog and irreversible-loss warning before sending it.
+Deletion removes all sets present when it commits, so a previously displayed
+count may change if another request adds a set. No trash/undo is provided.
+Repeated/missing/other-owner deletes return generic 404. The original program,
+other sessions and other users are preserved. SQL failures use sanitized 503.
+
+Validation commands from repository root, using the existing .venv:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s backend/tests -v
+.\.venv\Scripts\python.exe -m backend.verify_session_mysql
+```
+
+The MySQL runner creates an owned swp_session_test_<uuid> database with eight
+exact baseline table definitions and synthetic records. It requires CREATE/DROP
+DATABASE privileges and InnoDB, never runs the reset SQL and never writes source
+data. It disposes fixture engines, removes only its owned database and hashes all
+11 source tables/schema before/after; cleanup/source mismatch fails the report.
+
+Codex directly ran the full 51-test isolated suite (13 Session HTTP tests) and
+18 real-MySQL/in-process HTTP checks on MySQL 8.0.46; all passed. Coverage includes
+both entry modes/mixing, ownership and planned/ad hoc links, legacy repair,
+exact decimals/null/defaults, partial edits, equipment-independent history,
+duplicate positions, confirmed cascade deletion, rollback after real writes
+with injected errors, and coordinated concurrent append/edit/delete cases.
+Latest saved local report:
+test-results/swp_session_test_1f60d92f90a945ccbac3114639847160.json.
+Fixture removal and source schema/data preservation are true. Independent review
+found one legacy unlink issue, reproduced with a failing test and fixed before
+the final 51/18 checks. No network/browser, actual outage/failed commit, frontend
+confirmation dialog or production authentication acceptance is claimed.

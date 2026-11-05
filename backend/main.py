@@ -12,7 +12,10 @@ from starlette.concurrency import run_in_threadpool
 
 from backend.config import Settings
 from backend.database import create_database_engine
+from backend.equipment import router as equipment_router
 from backend.profile import router as profile_router
+from backend.programs import router as programs_router
+from backend.sessions import router as sessions_router
 
 
 class HealthResponse(BaseModel):
@@ -37,6 +40,9 @@ def create_app() -> FastAPI:
 
     application = FastAPI(title="Smart Workout Planner", lifespan=lifespan)
     application.include_router(profile_router)
+    application.include_router(equipment_router)
+    application.include_router(programs_router)
+    application.include_router(sessions_router)
 
     @application.get("/health", response_model=HealthResponse)
     def health():
