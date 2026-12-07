@@ -22,6 +22,9 @@ takes precedence over historical notes.
   2026-11-04. Task 2.5 has local demo acceptance on 2026-11-04.
   Workout logic and frontend remain unstarted.
   Agree on the next task's API scope before implementation.
+- Demo team plan (2026-12-07): frontend work for persons 2 and 3 is scoped in
+  [docs/team/FRONTEND_SHARED.md](docs/team/FRONTEND_SHARED.md). If you are
+  helping person 2 or 3, read it and that person's task file before coding.
 - Keep database, isolated-test, HTTP, user-reported and historical evidence
   distinct. A new clone has not passed tests until checked on that machine.
 - Update `docs/CHANGELOG.md` after completed work, including documentation;

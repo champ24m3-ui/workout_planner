@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-07 — Team plan for the 1–2 day demo
+
+Added `docs/team/` work plans so persons 2 and 3 (and their agents) can build
+the frontend in parallel with person 1's rule-based Program Generator:
+FRONTEND_SHARED.md (scope, setup, file ownership, routes, API cheat sheet,
+pitfalls, git workflow, timeline), PERSON2_ONBOARDING_PROGRAM.md (Vite + React +
+Tailwind setup, Onboarding, Program View, Dashboard) and PERSON3_LOGGER_DEMO.md
+(Workout Logger, History, demo data, script/slides). AGENTS.md links the plan.
+Decisions recorded: rule-based generation for the demo with AI as a later
+upgrade; Vite + React + Tailwind; Gym preselects all equipment and the user
+may deselect. The `POST /programs/generate` contract is a draft pending
+person 1's confirmation. Documentation only: no code, API, schema or database
+change and no tests run.
+
 ## 2026-11-05 — Prepare current backend and plan for GitHub push
 
 The user explicitly requested pushing the current project to GitHub. Prepared
