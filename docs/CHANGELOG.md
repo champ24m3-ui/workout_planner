@@ -1,4 +1,9 @@
 # Changelog
+## 2026-12-08 — Change generator prescriptions per goal
+
+Build muscle 3×6–8 RPE 9 rest 180 s; Lose fat 3×10–12 RPE 7 rest 120 s;
+General fitness 3×12–15 RPE 7 rest 90 s. Test updated; all tests pass.
+
 ## 2026-12-08 — Pin backend dependency versions
 
 `backend/requirements.txt` and `requirements-dev.txt` now pin the direct

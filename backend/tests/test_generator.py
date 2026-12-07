@@ -80,7 +80,7 @@ class BuildDraftTests(unittest.TestCase):
     def test_prescription_follows_goal_and_first_load_is_unknown(self):
         items = draft({**PROFILE, "primary_goal": "Lose fat"})["program"]["exercises"]
         self.assertTrue(all((i["target_sets"], i["rep_min"], i["rep_max"], i["target_rest_seconds"])
-                            == (3, 12, 15, 60) for i in items))
+                            == (3, 10, 12, 120) for i in items))
         self.assertTrue(all(i["target_weight"] is None for i in items))
 
     def test_exercise_count_follows_minutes(self):

@@ -90,9 +90,9 @@ DAY_NAMES_TH = {"full_body": "ทั้งตัว", "upper": "ส่วนบ�
 
 # primary_goal -> (sets, rep_min, rep_max, target RPE, rest seconds)
 PRESCRIPTIONS = {
-    "Build muscle": (3, 8, 12, 8, 90),
-    "Lose fat": (3, 12, 15, 7, 60),
-    "General fitness": (3, 10, 12, 7, 75),
+    "Build muscle": (3, 6, 8, 9, 180),
+    "Lose fat": (3, 10, 12, 7, 120),
+    "General fitness": (3, 12, 15, 7, 90),
 }
 
 MINUTES_PER_EXERCISE = 12
