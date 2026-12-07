@@ -57,7 +57,11 @@ export const deleteSession = (id) => api(`/sessions/${id}?confirm=true`, { metho
 - ตาราง set ที่บันทึกแล้วของท่านี้ (filter `sets` ด้วย `program_exercise_id`)
 - แถวกรอก set ถัดไป: น้ำหนัก (kg, เว้นว่างได้ — ท่า bodyweight), reps (ต้องมี),
   RPE (1–10, ทีละ 0.5), RIR (0–5), พัก (วินาที, เว้นว่างได้) + ปุ่ม "บันทึก set"
-  - `set_number` = (จำนวน set ของ `program_exercise_id` นี้ที่มีแล้ว) + 1
+  - `set_number` = `set_number` **สูงสุด**ของ `program_exercise_id` นี้ที่มีแล้ว + 1 (ยังไม่มีเลย = 1)
+    **ห้ามใช้จำนวน set + 1:** ถ้าบันทึก set 1,2,3 แล้วลบ set 2 จะเหลือ 2 set → ได้เลข 3 ซึ่งซ้ำ → 409
+    ```js
+    const next = Math.max(0, ...sets.filter((s) => s.program_exercise_id === peId).map((s) => s.set_number)) + 1;
+    ```
   - ส่ง `POST /sessions/{id}/sets` ด้วย `[{exercise_id, program_exercise_id, set_number,
     actual_reps, actual_weight?, rpe?, rir?, actual_rest_seconds?}]`
   - ช่องว่าง = **ไม่ส่ง field นั้น** ห้ามส่ง `0` แทน; ตัวเลขต้องเป็น `Number(...)` ไม่ใช่ string

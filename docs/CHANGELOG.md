@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-08 — Fix next set_number rule in team plan
+
+Person 3's logger rule used "number of sets + 1". After a middle set is deleted
+(sets 1, 2, 3 then delete 2) that gives 3, which already exists, so the backend
+returns 409. PERSON3_LOGGER_DEMO.md and FRONTEND_SHARED.md now say highest
+`set_number` for that `program_exercise_id` + 1 (1 if none), with a JS example.
+Documentation only; no code or tests changed.
+
 ## 2026-12-08 — Program generator preview endpoint
 
 Added `POST /programs/generate/preview` (`backend/generate_api.py`, router in

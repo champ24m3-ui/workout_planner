@@ -176,7 +176,7 @@ Set fields: `exercise_id` (ต้องมี), `program_exercise_id` (ใส่
 3. **`target_weight = null`** หมายถึงยังไม่รู้น้ำหนักครั้งแรก แสดงว่า
    "ครั้งแรก — เลือกน้ำหนักเอง" ห้ามแสดงเป็น 0
 4. **set_number ซ้ำ = 409:** ท่าเดียวกันในโปรแกรม (`program_exercise_id` เดียวกัน)
-   ห้ามมี `set_number` ซ้ำใน session เดียว คำนวณเลข set ถัดไปจาก sets ที่มีอยู่แล้ว
+   ห้ามมี `set_number` ซ้ำใน session เดียว เลข set ถัดไป = `set_number` สูงสุดที่มีอยู่ + 1 (**ห้ามใช้จำนวน set + 1** เพราะถ้าเคยลบ set กลาง ๆ จะได้เลขซ้ำ → 409)
 5. **Error format:** 422 อาจได้ `detail` เป็น array (`[{loc, msg, type}]`) หรือ object
    (`{message, ...}`) หรือ string; 404/409/503 ได้ `detail` เป็น string
    → `api/client.js` ต้องแปลงทุกแบบเป็นข้อความอ่านได้ แล้วแสดงบนหน้าจอ
