@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-07 — Generator step 1: day pattern selection
+
+Added `backend/generator.py` (pure logic, no HTTP/database) with
+`choose_days(split, days_per_week, custom_days)` implementing the agreed day
+tables in docs/team/FRONTEND_SHARED.md section 7, plus 6 isolated tests in
+`backend/tests/test_generator.py`. Review cleanup: valid styles come from
+`MIN_DAYS` only (removed the duplicate `SPLITS` list). Not yet wired to an
+endpoint; exercise filtering, prescriptions and selection follow.
+Validation: full isolated suite run on this machine, 57 tests OK.
+
 ## 2026-12-07 — Generator contract: training style, draft preview, Freestyle
 
 Person 1 approved the generator design and it is recorded in
