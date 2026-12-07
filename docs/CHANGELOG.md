@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-08 — Program generator preview endpoint
+
+Added `POST /programs/generate/preview` (`backend/generate_api.py`, router in
+`main.py`) and the remaining rule logic in `backend/generator.py`: exercise
+filtering (no stretches, no 1-rep timed holds, no Very High Fatigue for
+Beginner), sets/reps/RPE/rest by goal, exercises per day from minutes
+(÷12, 3–8), slot-based picking by muscle group (compound first, rotation across
+same-type days) and a draft whose `program` is a valid `POST /programs` body.
+Database use is read-only on one connection: demo user, profile, and eligible
+exercises (visible + selected equipment + not `excluded`). Nothing is written;
+saving stays with the existing transactional `POST /programs`. No schema change.
+Validation: isolated suite 67 tests OK (16 generator tests, including
+`ProgramCreate` acceptance of the draft and no transaction opened by preview).
+Real local MySQL (in-process HTTP, read-only): auto, Freestyle
+lower/upper/lower, push_pull_legs and upper_lower returned 200 with seed
+exercises; program count stayed 0 before/after. Save through POST /programs
+against real MySQL was not run. Team doc: response `split` echoes the request.
+
 ## 2026-12-07 — Generator step 1: day pattern selection
 
 Added `backend/generator.py` (pure logic, no HTTP/database) with

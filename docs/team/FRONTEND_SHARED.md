@@ -287,7 +287,7 @@ Response **200**:
 ```
 - `program` มีรูปแบบ**ตรงกับ body ของ `POST /programs`** — บันทึกโดยส่ง `program` ทั้งก้อน
   (แก้ได้แค่ `program_name`; **ห้ามเพิ่ม key อื่น** เพราะ `POST /programs` ตอบ 422 ถ้ามี key แปลก)
-- `split` ใน response = ค่าที่ใช้จริง (`auto` จะถูกแปลงเป็นแบบที่ระบบเลือก, ส่ง `days` มาจะเป็น `custom`)
+- `split` ใน response = ค่าที่ส่งมา (`auto` ยังเป็น `auto`; ถ้าส่ง `days` มาจะเป็น `custom`) ใช้ `days[].day_type` เพื่อรู้ว่าแต่ละวันเป็นแบบไหน
 - ชื่อท่า/กลุ่มกล้ามเนื้อ map จาก `GET /exercises` เหมือนหน้า Program View
 
 Errors: 404 ยังไม่มี profile · 422 profile ไม่ครบ / ไม่มีอุปกรณ์ / ไม่มีท่าที่เล่นได้ /
