@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-07 — Generator contract: training style, draft preview, Freestyle
+
+Person 1 approved the generator design and it is recorded in
+docs/team/FRONTEND_SHARED.md section 7. Users choose a training style
+(auto, full body, upper/lower, push/pull/legs) or Freestyle per-day types.
+`POST /programs/generate/preview` returns an unsaved draft shaped as the
+existing `POST /programs` body. Users may change day types or reshuffle, then
+save through the existing `POST /programs`. Auto uses Push/Pull/Legs/Upper/Lower
+for 5 days and Push/Pull/Legs twice for 6–7 days. The day pattern is stored in
+`program_type` (for example `Lower/Upper/Lower`), so no schema change is needed.
+Styles needing more weekly days are disabled in the UI and return 422.
+Editing saved programs, per-exercise swaps and the body-part split are deferred.
+Person 2's plan gains the `/programs/new` page; person 3's demo script is updated.
+Documentation only: the endpoint is not implemented yet and no tests were run.
+
 ## 2026-12-07 — Team plan for the 1–2 day demo
 
 Added `docs/team/` work plans so persons 2 and 3 (and their agents) can build

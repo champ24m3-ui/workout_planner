@@ -13,12 +13,12 @@
 
 | คน | หน้าที่ | ทำงานในโฟลเดอร์ |
 | --- | --- | --- |
-| คนที่ 1 | Backend + Program Generator (`POST /programs/generate`) | `backend/` |
+| คนที่ 1 | Backend + Program Generator (`POST /programs/generate/preview`) | `backend/` |
 | คนที่ 2 | Setup frontend, Onboarding (Profile + Equipment), Program View, Dashboard | `frontend/` (ไฟล์ตามข้อ 4) |
 | คนที่ 3 | Workout Logger, History, ข้อมูลและสคริปต์ Demo, สไลด์ | `frontend/` (ไฟล์ตามข้อ 4), `docs/demo/` |
 
 **Flow ที่จะโชว์ใน demo:**
-Onboarding (Beginner, เลือกอุปกรณ์) → กดสร้างโปรแกรม → ดูตารางแต่ละวัน →
+Onboarding (Beginner, เลือกอุปกรณ์) → เลือกสไตล์การเล่น → ดู/ปรับร่าง → บันทึก → ดูตารางแต่ละวัน →
 กด "เริ่มฝึกวันนี้" → บันทึก set (น้ำหนัก/reps/RPE/RIR/พัก) → จบการฝึก → ดูประวัติ
 
 **ไม่ทำใน demo** (ใส่ในสไลด์ "แผนต่อไป"): AI generation, Statistics (1RM/Volume),
@@ -74,7 +74,7 @@ frontend/
     api/sessions.js                            # คนที่ 3
     lib/format.js                              # คนที่ 2 — helper วันที่/ตัวเลข (ข้อ 6)
     components/                                # ของใครของมัน ตั้งชื่อไม่ซ้ำกัน
-    pages/Onboarding.jsx, Programs.jsx,
+    pages/Onboarding.jsx, Programs.jsx, NewProgram.jsx,
          ProgramView.jsx, Dashboard.jsx        # คนที่ 2
     pages/Logger.jsx, History.jsx,
          SessionDetail.jsx                     # คนที่ 3
@@ -87,6 +87,7 @@ frontend/
 | `/` | Dashboard | คนที่ 2 |
 | `/onboarding` | Profile + Equipment | คนที่ 2 |
 | `/programs` | รายการโปรแกรม | คนที่ 2 |
+| `/programs/new` | เลือกสไตล์การเล่น + ดู/ปรับร่าง + บันทึก | คนที่ 2 |
 | `/programs/:programId` | ตารางฝึกแต่ละวัน | คนที่ 2 |
 | `/logger?programId=<id>&day=<day_order>` | บันทึกการฝึกของวันนั้น | คนที่ 3 |
 | `/logger` (ไม่มี query) | บันทึกแบบอิสระ ไม่ผูกโปรแกรม (ถ้ามีเวลา) | คนที่ 3 |
@@ -132,8 +133,8 @@ Bodyweight **ไม่ถูกเลือกอัตโนมัติ** ต�
 | --- | --- | --- |
 | GET | `/programs` | รายการ header เรียงใหม่สุดก่อน |
 | GET | `/programs/{id}` | header + `exercises[]` เรียงตาม `day_order`, `exercise_order` |
-| POST | `/programs` | สร้างโปรแกรมเอง (ใช้ทดสอบระหว่างรอ generator) |
-| POST | `/programs/generate` | **คนที่ 1 กำลังทำ** — ดูข้อ 7 |
+| POST | `/programs` | บันทึกโปรแกรม (ใช้บันทึกร่างจาก generator และสร้างโปรแกรมทดสอบ) |
+| POST | `/programs/generate/preview` | สร้างร่างโปรแกรม **ไม่บันทึก** — คนที่ 1 กำลังทำ ดูข้อ 7 |
 
 แต่ละ item ใน `exercises[]`: `program_exercise_id, exercise_id, day_order, exercise_order,
 target_sets, rep_min, rep_max, target_weight, target_rpe, target_rest_seconds`
@@ -206,17 +207,108 @@ export async function api(path, { method = "GET", body } = {}) {
 }
 ```
 
-## 7. Program Generator (คนที่ 1 — contract ยังรอยืนยัน)
+## 7. Program Generator — สร้าง "ร่าง" ก่อนบันทึก (ตกลงแล้ว 2026-12-07, คนที่ 1 กำลังทำ)
 
-คนที่ 1 กำลังทำ `POST /programs/generate` คาดว่าจะ:
-- รับ body ว่าง `{}` หรือ `{"program_name": "...", "start_date": "YYYY-MM-DD"}`
-- ตอบ **201 ในรูปแบบเดียวกับ `GET /programs/{id}`** (ProgramDetail)
-- 404 ถ้ายังไม่มี profile, 422 ถ้า profile ไม่ครบ หรือไม่มีอุปกรณ์/ท่าที่เล่นได้
+### Flow
+```
+เลือกสไตล์การเล่น → ระบบสร้าง "ร่าง" (ยังไม่บันทึก) → ผู้ใช้ดู/ปรับประเภทแต่ละวัน/สุ่มใหม่
+→ กด "ใช้ตารางนี้" → บันทึกด้วย POST /programs (endpoint เดิม)
+```
+กด generate กี่ครั้งก็ไม่มีโปรแกรมค้างในฐานข้อมูล บันทึกจริงเฉพาะตอนกด "ใช้ตารางนี้"
+**ยังแก้โปรแกรมที่บันทึกแล้วไม่ได้** (backend ไม่มี edit) — ถ้าอยากเปลี่ยนให้สร้างใหม่
 
-**ระหว่างที่ยังไม่เสร็จ:** ปุ่มสร้างโปรแกรมให้เรียก endpoint นี้ ถ้าได้ 404/405
-ให้แสดงข้อความ "ระบบสร้างโปรแกรมยังไม่พร้อม" และใช้โปรแกรมทดสอบที่สร้างผ่าน
-Swagger `POST /programs` แทน (ตัวอย่าง body อยู่ในไฟล์ของคนที่ 2)
+### สไตล์การเล่น (ข้อความบนจอใช้ภาษาง่าย ๆ)
+
+| ตัวเลือกบนจอ | คำอธิบาย | `split` | ใช้ได้เมื่อ `days_per_week` |
+| --- | --- | --- | --- |
+| ⭐ ให้ระบบเลือกให้ (แนะนำ) | ระบบจัดให้ตามจำนวนวันที่เล่นได้ | `auto` | 1–7 |
+| เล่นทั้งตัวทุกครั้ง | ทุกครั้งฝึกครบ ขา อก หลัง ไหล่ ท้อง | `full_body` | 1–7 |
+| แยกส่วนบน / ส่วนล่าง | วันหนึ่งอก หลัง ไหล่ แขน อีกวันขาและท้อง | `upper_lower` | ≥ 2 |
+| แยกวันดัน / ดึง / ขา | ดัน (อก ไหล่ หลังแขน), ดึง (หลัง หน้าแขน), ขา | `push_pull_legs` | ≥ 3 |
+| กำหนดเองแต่ละวัน (Freestyle) | เลือกเองว่าวันที่ 1, 2, 3... เล่นอะไร | ส่ง `days` (ดูด้านล่าง) | 1–7 |
+
+ตัวเลือกที่จำนวนวันไม่พอให้ **disabled** พร้อมข้อความ เช่น "ต้องเล่นอย่างน้อย 2 วัน/สัปดาห์"
+(backend ตอบ 422 ถ้าส่งมาอยู่ดี) จำนวนวันมาจาก `days_per_week` ใน profile
+
+ระบบจัดวันให้อัตโนมัติแบบนี้ (7 วันจะถูกจัดเป็น 6 วัน มีวันพัก 1 วัน):
+
+| วัน/สัปดาห์ | `auto` | `full_body` | `upper_lower` | `push_pull_legs` |
+| --- | --- | --- | --- | --- |
+| 1 | Full | Full | ❌ | ❌ |
+| 2 | Full ×2 | Full ×2 | Upper/Lower | ❌ |
+| 3 | Full ×3 | Full ×3 | Upper/Lower/Upper | Push/Pull/Legs |
+| 4 | Upper/Lower/Upper/Lower | Full ×4 | U/L/U/L | Push/Pull/Legs/Push |
+| 5 | Push/Pull/Legs/Upper/Lower | Full ×5 | U/L/U/L/U | P/P/L/P/P |
+| 6–7 | Push/Pull/Legs ×2 | Full ×6 | U/L ×3 | Push/Pull/Legs ×2 |
+
+### ประเภทวัน (`day_type`) — ใช้ทั้ง Freestyle และการปรับร่าง
+
+| `day_type` | ข้อความบนจอ | กลุ่มกล้ามเนื้อ | ชื่อใน `program_type` |
+| --- | --- | --- | --- |
+| `full_body` | ทั้งตัว | Legs, Chest, Back, Shoulders, Core | `Full` |
+| `upper` | ส่วนบน | Chest, Back, Shoulders, Biceps, Triceps | `Upper` |
+| `lower` | ส่วนล่าง | Legs, Core | `Lower` |
+| `push` | ดัน | Chest, Shoulders, Triceps | `Push` |
+| `pull` | ดึง | Back, Biceps | `Pull` |
+| `legs` | ขา | Legs, Core | `Legs` |
+
+### `POST /programs/generate/preview` — สร้างร่าง (ไม่บันทึก)
+
+Request body (ทุก field ไม่บังคับ):
+```json
+{ "split": "auto", "days": ["lower", "upper", "lower"] }
+```
+- ไม่ส่งอะไรเลย = `{"split": "auto"}`
+- **ถ้าส่ง `days` มา ระบบใช้ตามนั้นเลยและไม่สนใจ `split`** — ใช้ทั้งโหมด Freestyle และตอนผู้ใช้
+  เปลี่ยนประเภทวันในร่าง (เช่นได้ Upper/Lower/Upper แล้วเปลี่ยนเป็น Lower/Upper/Lower)
+  `days` ต้องมี 1 ถึง `days_per_week` รายการ แต่ละตัวเป็น `day_type` ในตารางด้านบน
+- ทุกครั้งที่เรียกอาจได้ท่าต่างจากเดิม → ใช้เป็นปุ่ม "สุ่มท่าใหม่" ได้ (ส่ง `days` เดิมกลับไป)
+
+Response **200**:
+```json
+{
+  "split": "upper_lower",
+  "days": [
+    {"day_order": 1, "day_type": "upper"},
+    {"day_order": 2, "day_type": "lower"},
+    {"day_order": 3, "day_type": "upper"}
+  ],
+  "program": {
+    "program_name": "Upper/Lower 3 วัน/สัปดาห์",
+    "program_type": "Upper/Lower/Upper",
+    "focus_area": "Build muscle",
+    "exercises": [
+      {"exercise_id": 12, "day_order": 1, "exercise_order": 1, "target_sets": 3,
+       "rep_min": 8, "rep_max": 12, "target_weight": null, "target_rpe": 8,
+       "target_rest_seconds": 90}
+    ]
+  }
+}
+```
+- `program` มีรูปแบบ**ตรงกับ body ของ `POST /programs`** — บันทึกโดยส่ง `program` ทั้งก้อน
+  (แก้ได้แค่ `program_name`; **ห้ามเพิ่ม key อื่น** เพราะ `POST /programs` ตอบ 422 ถ้ามี key แปลก)
+- `split` ใน response = ค่าที่ใช้จริง (`auto` จะถูกแปลงเป็นแบบที่ระบบเลือก, ส่ง `days` มาจะเป็น `custom`)
+- ชื่อท่า/กลุ่มกล้ามเนื้อ map จาก `GET /exercises` เหมือนหน้า Program View
+
+Errors: 404 ยังไม่มี profile · 422 profile ไม่ครบ / ไม่มีอุปกรณ์ / ไม่มีท่าที่เล่นได้ /
+สไตล์ใช้กับจำนวนวันนี้ไม่ได้ / `days` ผิด (ข้อความใน `detail` อ่านแล้วเข้าใจได้ ให้แสดงตรง ๆ)
+
+### บันทึก
+`POST /programs` ด้วย `response.program` → 201 ProgramDetail → ไป `/programs/<program_id>`
+
+### แสดงชื่อวันในโปรแกรมที่บันทึกแล้ว
+`program_type` ของโปรแกรมที่ generate จะเป็นชื่อวันคั่นด้วย `/` เรียงตาม `day_order`
+เช่น `"Lower/Upper/Lower"` → แยกด้วย `split("/")` แล้วแปลงเป็นข้อความไทยตามตาราง `day_type`
+ถ้าจำนวนไม่ตรงกับจำนวนวัน (เช่นโปรแกรมที่สร้างเอง) ให้แสดงแค่ "วันที่ N"
+
+### ระหว่างที่ endpoint ยังไม่เสร็จ
+ถ้าเรียกแล้วได้ 404 (`Not Found`) / 405 ให้แสดง "ระบบสร้างโปรแกรมยังไม่พร้อม" และทดสอบหน้าจอ
+ด้วย response ตัวอย่างข้างบน (mock) ส่วนการบันทึก/Program View ใช้โปรแกรมที่สร้างผ่าน
+Swagger `POST /programs` (ตัวอย่าง body อยู่ในไฟล์คนที่ 2)
 ถ้า contract จริงต่างจากนี้ คนที่ 1 จะแก้ไฟล์นี้และแจ้งในกลุ่ม
+
+### ยังไม่ทำใน demo
+สลับท่าทีละท่าในร่าง, แก้โปรแกรมหลังบันทึก, สไตล์แยกวันละส่วน (อก/หลัง/ขา/ไหล่+แขน)
 
 ## 8. Git workflow (สำหรับคนที่เพิ่งเคยทำทีม)
 

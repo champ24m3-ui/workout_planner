@@ -59,7 +59,7 @@ export const getProfile = () => api("/profile");
 export const patchProfile = (changes) => api("/profile", { method: "PATCH", body: changes });
 ```
 ครบทุก route ที่ใช้: profile (GET/PATCH), equipment (`/equipment`, `/user-equipment`
-GET/PATCH, `/exercises`, `/exercises/eligible`), programs (GET list, GET detail, POST, POST generate)
+GET/PATCH, `/exercises`, `/exercises/eligible`), programs (GET list, GET detail, POST, POST `/programs/generate/preview`)
 
 ## Step 2 — หน้า Onboarding (`/onboarding`)
 
@@ -94,11 +94,7 @@ GET/PATCH, `/exercises`, `/exercises/eligible`), programs (GET list, GET detail,
 ## Step 3 — หน้า Programs (`/programs`)
 
 - `GET /programs` แสดงการ์ดแต่ละโปรแกรม: ชื่อ, `focus_area`/`program_type`, `status`, วันที่
-- ปุ่ม **"สร้างโปรแกรมใหม่จาก Profile"** → `POST /programs/generate` ด้วย body `{}`
-  → สำเร็จ (201) ไป `/programs/<program_id ที่ได้>`
-  → 404/405 (generator ยังไม่เสร็จ): แสดง "ระบบสร้างโปรแกรมยังไม่พร้อม"
-  → 422/404 อื่น: แสดง detail จาก backend เช่น "ยังไม่ได้ตั้งค่า profile" พร้อมลิงก์ไป `/onboarding`
-  → ระหว่างรอให้ปุ่ม disabled + แสดง loading (กันกดซ้ำ)
+- ปุ่ม **"สร้างโปรแกรมใหม่"** → ไป `/programs/new` (Step 3.5)
 - ว่าง: "ยังไม่มีโปรแกรม" + ปุ่มสร้าง
 
 **โปรแกรมทดสอบระหว่างรอคนที่ 1** — สร้างผ่าน Swagger `POST /programs`
@@ -119,10 +115,58 @@ GET/PATCH, `/exercises`, `/exercises/eligible`), programs (GET list, GET detail,
 }
 ```
 
+## Step 3.5 — หน้าสร้างโปรแกรม (`/programs/new`)
+
+อ่าน contract ทั้งหมดใน [FRONTEND_SHARED.md ข้อ 7](FRONTEND_SHARED.md) ก่อนเริ่ม
+หน้านี้มี 3 ขั้นในหน้าเดียว (ใช้ state ไม่ต้องแยก route):
+
+**ขั้น A — เลือกสไตล์การเล่น**
+- โหลด `GET /profile` (404 → "ตั้งค่า profile ก่อน" + ลิงก์ `/onboarding`) เพื่อรู้ `days_per_week`
+- แสดงการ์ด 5 ตัวเลือกตามตาราง "สไตล์การเล่น" (ข้อความไทยง่าย ๆ + คำอธิบายใต้ตัวเลือก)
+  "ให้ระบบเลือกให้" อยู่บนสุด ติดป้าย "แนะนำ" และถูกเลือกไว้เป็นค่าเริ่มต้น
+- ตัวเลือกที่ `days_per_week` ไม่พอ → disabled + บอกเหตุผล
+- เลือก **กำหนดเองแต่ละวัน (Freestyle)** → แสดง dropdown ประเภทวัน
+  (ทั้งตัว / ส่วนบน / ส่วนล่าง / ดัน / ดึง / ขา) จำนวน `min(days_per_week, 6)` แถว
+  ให้ผู้ใช้เลือกทุกวัน (เพิ่ม/ลบวันได้ ระหว่าง 1 ถึง `days_per_week`)
+- ปุ่ม "สร้างตาราง" → `POST /programs/generate/preview`
+  - สไตล์ปกติ: `{"split": "<ค่า>"}` · Freestyle: `{"days": ["lower", "upper", ...]}`
+
+**ขั้น B — ดูและปรับร่าง**
+- แสดงร่างจาก `response.program.exercises` จัดกลุ่มตาม `day_order` เหมือน Program View
+  ชื่อท่าจาก `GET /exercises`, หัวการ์ดวันใช้ `response.days[i].day_type` → ข้อความไทย
+- หัวการ์ดแต่ละวันมี **dropdown เปลี่ยนประเภทวัน** → เมื่อเปลี่ยน ให้สร้าง array `days` ใหม่
+  จาก `response.days` (แทนเฉพาะวันที่เปลี่ยน) แล้วเรียก preview ใหม่ด้วย `{"days": [...]}`
+  เช่น ร่าง `upper/lower/upper` → ผู้ใช้เปลี่ยนเป็น `lower/upper/lower`
+- ปุ่ม **"สุ่มท่าใหม่"** → เรียก preview ใหม่ด้วย `{"days": <days ปัจจุบัน>}`
+- ช่องแก้ชื่อโปรแกรม (ค่าเริ่มต้น `response.program.program_name`, ยาวไม่เกิน 100 ตัวอักษร)
+- ปุ่ม "ย้อนกลับไปเลือกสไตล์"
+- ระหว่างโหลดร่างให้ปุ่มทั้งหมด disabled + loading (กันกดซ้ำ)
+
+**ขั้น C — บันทึก**
+- ปุ่ม **"ใช้ตารางนี้"** → `POST /programs` ด้วย `{...response.program, program_name: <ชื่อที่แก้>}`
+  (**ห้ามเพิ่ม key อื่น**) → 201 → ไป `/programs/<program_id>`
+- 422 จาก preview (เช่น "ไม่มีท่าที่เล่นได้", "ต้องเล่นอย่างน้อย 2 วัน") → แสดง detail ตรง ๆ
+  ถ้าเกี่ยวกับอุปกรณ์/profile ให้มีลิงก์ไป `/onboarding`
+- 404/405 จาก preview (endpoint ยังไม่เสร็จ) → "ระบบสร้างโปรแกรมยังไม่พร้อม"
+  **ระหว่างรอคนที่ 1** ให้พัฒนาขั้น B/C ด้วย mock response ตามตัวอย่างใน FRONTEND_SHARED ข้อ 7
+  (เปลี่ยน `exercise_id` เป็น id ที่มีจริงใน `GET /exercises/eligible` ของเครื่องตัวเอง)
+  แล้วลบ mock ออกเมื่อ endpoint จริงพร้อม
+
+**ตรวจรับ:**
+- profile 3 วัน: "แยกดัน/ดึง/ขา" กดได้, profile 1 วัน: "แยกส่วนบน/ส่วนล่าง" และ "ดัน/ดึง/ขา" กดไม่ได้
+- auto → ได้ร่าง → เปลี่ยนวันที่ 1 จากส่วนบนเป็นส่วนล่าง → ท่าในวันนั้นเปลี่ยนเป็นท่าขา/ท้อง
+- Freestyle เลือก ขา/ส่วนบน/ขา → ร่างตรงตามที่เลือก
+- กดสุ่มท่าใหม่หลายครั้งแล้ว `GET /programs` **ยังไม่มีโปรแกรมเพิ่ม** (ร่างไม่ถูกบันทึก)
+- กด "ใช้ตารางนี้" → มีโปรแกรมเพิ่ม 1 อัน และเปิด Program View ได้ถูกต้อง
+
 ## Step 4 — หน้า Program View (`/programs/:programId`)
 
 - `GET /programs/{id}` + `GET /exercises` (map ชื่อท่า, `muscle_group`)
 - จัดกลุ่มตาม `day_order` → การ์ด "วันที่ 1", "วันที่ 2", ... เรียงตาม `exercise_order`
+- ชื่อวัน: แยก `program_type` ด้วย `"/"` (เช่น `"Lower/Upper/Lower"`) → แสดง
+  "วันที่ 1 · ส่วนล่าง" ถ้าจำนวนไม่ตรงกับจำนวนวัน แสดงแค่ "วันที่ N"
+  (ดูตาราง `day_type` ใน FRONTEND_SHARED ข้อ 7)
+- แจ้งเล็ก ๆ ว่า "แก้ตารางที่บันทึกแล้วไม่ได้ — ถ้าต้องการเปลี่ยนให้สร้างโปรแกรมใหม่"
 - แต่ละท่าแสดง: ชื่อท่า, กลุ่มกล้ามเนื้อ, `target_sets` × `rep_min`–`rep_max` reps,
   RPE เป้าหมาย, เวลาพัก (วินาที → "1 นาที 30 วินาที"), น้ำหนักเป้าหมาย
   (`null` → "ครั้งแรก — เลือกน้ำหนักเอง", มีค่า → `Number(x)` + " kg")
@@ -143,7 +187,7 @@ GET/PATCH, `/exercises`, `/exercises/eligible`), programs (GET list, GET detail,
 
 ## Step 6 — ส่งงาน
 
-1. ทดสอบ flow: Dashboard → Onboarding → Programs → สร้าง/เปิดโปรแกรม → กดเริ่มฝึก
+1. ทดสอบ flow: Dashboard → Onboarding → Programs → เลือกสไตล์ → ปรับร่าง → บันทึก → กดเริ่มฝึก
 2. `npm run build` ต้องผ่านไม่มี error
 3. เพิ่มบันทึกใน `docs/CHANGELOG.md` (ส่วนบนสุด): หน้าที่ทำ + สิ่งที่ทดสอบจริง
 4. PR → ให้คนที่ 1 หรือ 3 review → merge

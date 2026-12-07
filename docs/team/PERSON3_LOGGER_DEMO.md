@@ -112,8 +112,9 @@ export const deleteSession = (id) => api(`/sessions/${id}?confirm=true`, { metho
 `docs/demo/DEMO_SCRIPT.md` — เรื่องเล่า ~5–7 นาที:
 1. ปัญหา: มือใหม่ไม่รู้จะเล่นอะไร มีอุปกรณ์จำกัด
 2. Onboarding: Beginner / Build muscle / Home / 3 วัน / 60 นาที, อุปกรณ์ Bodyweight + Dumbbell
-3. กดสร้างโปรแกรม → อธิบายกฎ (split ตามจำนวนวัน, จำนวนท่าตามเวลา, sets/reps ตามเป้าหมาย,
-   กรองท่าตามอุปกรณ์และระดับ) — ขอรายละเอียดกฎจากคนที่ 1
+3. สร้างโปรแกรม: เลือก "ให้ระบบเลือกให้" → ได้ร่าง → โชว์การปรับวัน (เช่นเปลี่ยนเป็นส่วนล่าง)
+   และโหมด "กำหนดเองแต่ละวัน" → กด "ใช้ตารางนี้" → อธิบายกฎ (split ตามจำนวนวัน, จำนวนท่าตามเวลา,
+   sets/reps ตามเป้าหมาย, กรองท่าตามอุปกรณ์และระดับ) — ดู FRONTEND_SHARED ข้อ 7 และถามคนที่ 1
 4. เริ่มฝึกวันที่ 1 → บันทึก set สด 1–2 set
 5. ดูประวัติ + ข้อมูลย้อนหลังที่เตรียมไว้
 6. แผนต่อไป: AI generation (Gemini), Statistics (1RM/Volume), Auto-regulation ด้วย RPE/RIR,
@@ -124,7 +125,7 @@ export const deleteSession = (id) => api(`/sessions/${id}?confirm=true`, { metho
 
 ## Step 6 — ส่งงาน
 
-1. ทดสอบ flow เต็มร่วมกับทีม (Mini E2E): Onboarding → Generate → เริ่มฝึก → Log set →
+1. ทดสอบ flow เต็มร่วมกับทีม (Mini E2E): Onboarding → สร้างร่าง → บันทึก → เริ่มฝึก → Log set →
    ตรวจใน MySQL:
    ```sql
    SELECT * FROM workout_sessions ORDER BY session_id DESC LIMIT 1;
