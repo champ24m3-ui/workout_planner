@@ -1,4 +1,10 @@
 # Changelog
+## 2026-12-08 — Pin backend dependency versions
+
+`backend/requirements.txt` and `requirements-dev.txt` now pin the direct
+dependencies to the versions verified locally, so teammates install the same
+FastAPI/SQLAlchemy/PyMySQL as the tested machine. No code changed; unit tests
+pass.
 
 ## 2026-12-08 — Fix next set_number rule in team plan
 

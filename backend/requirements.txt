@@ -1,6 +1,7 @@
-# Versions are intentionally unresolved until installed and verified locally.
-fastapi
-uvicorn
-SQLAlchemy
-PyMySQL[rsa]
-python-dotenv
+
+# Pinned to the versions verified locally (tests + live MySQL) on 2026-12-08.
+fastapi==0.162.0
+uvicorn==0.54.0
+SQLAlchemy==2.1.6
+PyMySQL[rsa]==1.2.3
+python-dotenv==1.2.4
