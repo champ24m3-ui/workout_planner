@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getProfile, patchProfile } from "../api/profile";
 import {
@@ -32,6 +32,14 @@ const PROFILE_FIELDS = [
   "days_per_week",
   "minutes_per_session",
 ];
+const FIELD_LABELS = {
+  fitness_level: "ระดับประสบการณ์",
+  primary_goal: "เป้าหมายหลัก",
+  workout_location: "สถานที่ออกกำลังกาย",
+  days_per_week: "จำนวนวันต่อสัปดาห์",
+  minutes_per_session: "เวลาต่อครั้ง",
+  equipment: "อุปกรณ์",
+};
 const EMPTY_FORM = {
   fitness_level: "",
   primary_goal: "",
@@ -57,10 +65,35 @@ function toPayloadValue(field, value) {
   return value === "" ? null : value;
 }
 
-function ChoiceGroup({ label, options, value, onChange }) {
+// วงแหวน focus สำหรับคนใช้คีย์บอร์ด (แสดงเฉพาะตอนกด Tab ไม่แสดงตอนคลิก)
+const FOCUS_RING =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2";
+
+function RequiredMark() {
   return (
-    <fieldset>
-      <legend className="mb-2 text-sm font-semibold text-slate-700">{label}</legend>
+    <span className="ml-0.5 text-red-600" aria-hidden="true">
+      *
+    </span>
+  );
+}
+
+function FieldError({ id, message }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="mt-2 text-sm font-medium text-red-700">
+      {message}
+    </p>
+  );
+}
+
+function ChoiceGroup({ id, label, options, value, onChange, required, error, children }) {
+  const errorId = `${id}-error`;
+  return (
+    <fieldset id={id} tabIndex={-1} aria-describedby={error ? errorId : undefined} className="outline-none">
+      <legend className="mb-2 text-sm font-semibold text-slate-700">
+        {label}
+        {required && <RequiredMark />}
+      </legend>
       <div className="flex flex-wrap gap-2">
         {options.map((option) => {
           const selected = option.value === value;
@@ -70,10 +103,12 @@ function ChoiceGroup({ label, options, value, onChange }) {
               type="button"
               aria-pressed={selected}
               onClick={() => onChange(option.value)}
-              className={`min-h-11 rounded-lg border px-4 py-2 text-sm font-medium ${
+              className={`min-h-11 rounded-lg border px-4 py-2 text-sm font-medium transition-colors duration-150 ${FOCUS_RING} ${
                 selected
                   ? "border-indigo-600 bg-indigo-600 text-white"
-                  : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                  : error
+                    ? "border-red-400 bg-white text-slate-700 hover:bg-slate-100"
+                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
               }`}
             >
               {option.label}
@@ -81,6 +116,8 @@ function ChoiceGroup({ label, options, value, onChange }) {
           );
         })}
       </div>
+      {children}
+      <FieldError id={errorId} message={error} />
     </fieldset>
   );
 }
@@ -100,6 +137,8 @@ export default function Onboarding() {
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({}); // { fieldId: ข้อความ }
+  const alertRef = useRef(null);
 
   const [savedProfile, setSavedProfile] = useState(null); // null = ยังไม่มี profile
   const [form, setForm] = useState(EMPTY_FORM);
@@ -155,10 +194,26 @@ export default function Onboarding() {
     return [...map.entries()];
   }, [equipment]);
 
-  const setField = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
+  const clearFieldError = (fieldId) =>
+    setFieldErrors((prev) => {
+      if (!prev[fieldId]) return prev;
+      const next = { ...prev };
+      delete next[fieldId];
+      return next;
+    });
+
+  const setField = (field, value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    clearFieldError(field);
+  };
+
+  const changeEquipment = (updater) => {
+    setSelectedIds(updater);
+    clearFieldError("equipment");
+  };
 
   const toggleEquipment = (id) =>
-    setSelectedIds((prev) => {
+    changeEquipment((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -166,9 +221,9 @@ export default function Onboarding() {
     });
 
   // ปุ่มตั้งค่าเร็ว: ติ๊กบนหน้าจอเท่านั้น ยังไม่บันทึก
-  const presetGym = () => setSelectedIds(new Set(equipment.map((item) => item.equipment_id)));
+  const presetGym = () => changeEquipment(new Set(equipment.map((item) => item.equipment_id)));
   const presetHome = () =>
-    setSelectedIds(
+    changeEquipment(
       new Set(
         equipment
           .filter((item) => item.equipment_name.toLowerCase() === "bodyweight")
@@ -176,27 +231,42 @@ export default function Onboarding() {
       ),
     );
 
+  // คืนค่า { fieldId: ข้อความ } เรียงตามลำดับบนหน้าจอ
   function validate() {
+    const errors = {};
+    if (!savedProfile) {
+      for (const field of PROFILE_FIELDS) {
+        if (toPayloadValue(field, form[field]) === null) {
+          errors[field] = `กรุณาเลือก${FIELD_LABELS[field]}`;
+        }
+      }
+    }
     const minutes = form.minutes_per_session;
     if (minutes !== "" && (!Number.isInteger(Number(minutes)) || Number(minutes) <= 0)) {
-      return "เวลาต่อครั้งต้องเป็นจำนวนนาทีเต็มที่มากกว่า 0";
+      errors.minutes_per_session = "เวลาต่อครั้งต้องเป็นจำนวนนาทีเต็มที่มากกว่า 0";
     }
-    if (!savedProfile) {
-      const missing = PROFILE_FIELDS.filter(
-        (field) => toPayloadValue(field, form[field]) === null,
-      );
-      if (missing.length > 0) return "กรุณากรอกข้อมูลส่วนตัวให้ครบทุกช่อง";
+    if (selectedIds.size === 0) {
+      errors.equipment = "เลือกอุปกรณ์อย่างน้อย 1 ชิ้น (ถ้าไม่มีอุปกรณ์ ให้เลือก Bodyweight)";
     }
-    if (selectedIds.size === 0) return "กรุณาเลือกอุปกรณ์อย่างน้อย 1 ชิ้น";
-    return "";
+    return errors;
   }
 
+  // ย้าย focus ไปที่กล่อง error หลังบันทึกไม่ผ่าน (ให้คนใช้คีย์บอร์ด/screen reader รู้)
+  // นับเฉพาะครั้งที่กดบันทึกแล้วไม่ผ่าน เพื่อไม่ให้ focus กระโดดตอนผู้ใช้กำลังแก้ช่อง
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  useEffect(() => {
+    if (failedAttempts > 0) alertRef.current?.focus();
+  }, [failedAttempts]);
+
   async function handleSave() {
-    const problem = validate();
-    if (problem) {
-      setSaveError(problem);
+    const errors = validate();
+    if (Object.keys(errors).length > 0) {
+      setSaveError("");
+      setFieldErrors(errors);
+      setFailedAttempts((n) => n + 1);
       return;
     }
+    setFieldErrors({});
     setSaveError("");
     setSaving(true);
     try {
@@ -225,6 +295,7 @@ export default function Onboarding() {
       navigate("/programs");
     } catch (err) {
       setSaveError(`บันทึกไม่สำเร็จ: ${err.message}`);
+      setFailedAttempts((n) => n + 1);
     } finally {
       setSaving(false);
     }
@@ -254,38 +325,57 @@ export default function Onboarding() {
       </div>
 
       <Section title="1. ข้อมูลส่วนตัว">
+        {!savedProfile && (
+          <p className="text-sm text-slate-600">
+            ช่องที่มี <span className="text-red-600">*</span> ต้องกรอก
+          </p>
+        )}
         <ChoiceGroup
-          label="ระดับประสบการณ์"
+          id="fitness_level"
+          label={FIELD_LABELS.fitness_level}
           options={FITNESS_LEVELS}
           value={form.fitness_level}
           onChange={(v) => setField("fitness_level", v)}
+          required={!savedProfile}
+          error={fieldErrors.fitness_level}
         />
         <ChoiceGroup
-          label="เป้าหมายหลัก"
+          id="primary_goal"
+          label={FIELD_LABELS.primary_goal}
           options={GOALS}
           value={form.primary_goal}
           onChange={(v) => setField("primary_goal", v)}
+          required={!savedProfile}
+          error={fieldErrors.primary_goal}
         />
         <ChoiceGroup
-          label="สถานที่ออกกำลังกาย"
+          id="workout_location"
+          label={FIELD_LABELS.workout_location}
           options={LOCATIONS}
           value={form.workout_location}
           onChange={(v) => setField("workout_location", v)}
+          required={!savedProfile}
+          error={fieldErrors.workout_location}
         />
         <ChoiceGroup
-          label="จำนวนวันต่อสัปดาห์"
+          id="days_per_week"
+          label={FIELD_LABELS.days_per_week}
           options={DAY_OPTIONS.map((d) => ({ value: d, label: `${d} วัน` }))}
           value={form.days_per_week}
           onChange={(v) => setField("days_per_week", v)}
+          required={!savedProfile}
+          error={fieldErrors.days_per_week}
         />
-        <div>
-          <ChoiceGroup
-            label="เวลาต่อครั้ง (นาที)"
-            options={MINUTE_PRESETS.map((m) => ({ value: m, label: `${m} นาที` }))}
-            value={Number(form.minutes_per_session)}
-            onChange={(v) => setField("minutes_per_session", v)}
-          />
-          <label className="mt-2 flex items-center gap-2 text-sm text-slate-700">
+        <ChoiceGroup
+          id="minutes_per_session"
+          label={`${FIELD_LABELS.minutes_per_session} (นาที)`}
+          options={MINUTE_PRESETS.map((m) => ({ value: m, label: `${m} นาที` }))}
+          value={Number(form.minutes_per_session)}
+          onChange={(v) => setField("minutes_per_session", v)}
+          required={!savedProfile}
+          error={fieldErrors.minutes_per_session}
+        >
+          <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
             หรือพิมพ์เอง
             <input
               type="number"
@@ -294,11 +384,17 @@ export default function Onboarding() {
               inputMode="numeric"
               value={form.minutes_per_session}
               onChange={(e) => setField("minutes_per_session", e.target.value)}
-              className="w-24 rounded-lg border border-slate-300 px-3 py-2"
+              aria-invalid={fieldErrors.minutes_per_session ? true : undefined}
+              aria-describedby={
+                fieldErrors.minutes_per_session ? "minutes_per_session-error" : undefined
+              }
+              className={`min-h-11 w-24 rounded-lg border px-3 py-2 text-base ${FOCUS_RING} ${
+                fieldErrors.minutes_per_session ? "border-red-500" : "border-slate-300"
+              }`}
             />
             นาที
           </label>
-        </div>
+        </ChoiceGroup>
       </Section>
 
       <Section title="2. อุปกรณ์ที่มี">
@@ -307,46 +403,62 @@ export default function Onboarding() {
           <button
             type="button"
             onClick={presetGym}
-            className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-100"
+            className={`min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm transition-colors duration-150 hover:bg-slate-100 ${FOCUS_RING}`}
           >
             ยิม (เลือกทั้งหมด)
           </button>
           <button
             type="button"
             onClick={presetHome}
-            className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-100"
+            className={`min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm transition-colors duration-150 hover:bg-slate-100 ${FOCUS_RING}`}
           >
             ที่บ้าน (Bodyweight)
           </button>
         </div>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-slate-600" aria-live="polite">
           เลือกแล้ว {selectedIds.size} จาก {equipment.length} ชิ้น
           {equipmentChanged && " · ยังไม่ได้บันทึก"}
         </p>
 
-        {groups.map(([category, items]) => (
-          <fieldset key={category}>
-            <legend className="mb-2 text-sm font-semibold text-slate-700">{category}</legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {items.map((item) => (
-                <label
-                  key={item.equipment_id}
-                  className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3 py-2 hover:bg-slate-50"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.has(item.equipment_id)}
-                    onChange={() => toggleEquipment(item.equipment_id)}
-                    className="h-5 w-5 accent-indigo-600"
-                  />
-                  <span className="text-sm">{item.equipment_name}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        ))}
+        <div
+          id="equipment"
+          tabIndex={-1}
+          aria-describedby={fieldErrors.equipment ? "equipment-error" : undefined}
+          className="space-y-5 outline-none"
+        >
+          {groups.map(([category, items]) => (
+            <fieldset key={category}>
+              <legend className="mb-2 text-sm font-semibold text-slate-700">{category}</legend>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {items.map((item) => {
+                  const checked = selectedIds.has(item.equipment_id);
+                  return (
+                    <label
+                      key={item.equipment_id}
+                      className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 transition-colors duration-150 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-500 ${
+                        checked
+                          ? "border-indigo-300 bg-indigo-50"
+                          : "border-slate-200 hover:bg-slate-50"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleEquipment(item.equipment_id)}
+                        className="h-5 w-5 accent-indigo-600 focus-visible:outline-none"
+                      />
+                      <span className="text-sm">{item.equipment_name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ))}
+        </div>
 
-        {selectedIds.size === 0 ? (
+        {fieldErrors.equipment ? (
+          <FieldError id="equipment-error" message={fieldErrors.equipment} />
+        ) : selectedIds.size === 0 ? (
           <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
             ต้องเลือกอุปกรณ์อย่างน้อย 1 ชิ้น (ถ้าไม่มีอุปกรณ์ ให้เลือก Bodyweight)
           </p>
@@ -360,9 +472,36 @@ export default function Onboarding() {
         )}
       </Section>
 
-      {saveError && (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {saveError}
+      {(saveError || Object.keys(fieldErrors).length > 0) && (
+        <div
+          ref={alertRef}
+          role="alert"
+          tabIndex={-1}
+          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+        >
+          {saveError || (
+            <>
+              <p className="font-semibold">ยังบันทึกไม่ได้ — กรุณาแก้ {Object.keys(fieldErrors).length} รายการ:</p>
+              <ul className="mt-1 list-disc pl-5">
+                {Object.keys(fieldErrors).map((fieldId) => (
+                  <li key={fieldId}>
+                    <a
+                      href={`#${fieldId}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        const target = document.getElementById(fieldId);
+                        target?.scrollIntoView({ block: "center" });
+                        target?.focus({ preventScroll: true });
+                      }}
+                      className="underline underline-offset-2"
+                    >
+                      {FIELD_LABELS[fieldId]}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
       )}
 
@@ -370,7 +509,7 @@ export default function Onboarding() {
         type="button"
         onClick={handleSave}
         disabled={saving}
-        className="min-h-12 w-full rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+        className={`min-h-12 w-full rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`}
       >
         {saving ? "กำลังบันทึก..." : "บันทึกและสร้างโปรแกรม"}
       </button>

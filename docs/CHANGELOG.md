@@ -18,6 +18,12 @@ run: Gym minus 2 items gave 20 user-equipment rows, then the original
 selection (1, 10, 11) was restored; an empty equipment diff and
 `days_per_week = 0` both returned 422; `minutes_per_session` 45 read back as
 45 and was set back to 60. Not clicked through in a browser yet.
+UI review with the ui-ux-pro-max skill: errors now show under each field
+plus a summary that receives focus after a failed save and links to each
+field; required fields get `*` when no profile exists; buttons and inputs
+have a keyboard focus ring; the typed-minutes input is at least 44 px tall;
+ticked equipment is highlighted and the selected count is announced.
+`npm run lint` and `npm run build` passed again after these changes.
 
 ## 2026-12-08 — Frontend setup (person 2, Step 0)
 
