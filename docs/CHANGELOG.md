@@ -1,4 +1,21 @@
 # Changelog
+## 2026-12-08 — Programs list page (person 2, Step 3)
+
+`/programs` lists `GET /programs` as cards (name, goal in Thai, schedule,
+start date, status badge with text) that open `/programs/<id>`, with a
+"สร้างโปรแกรมใหม่" button to `/programs/new`, an empty state with the same
+button, and loading and error states. Added `src/lib/dayTypes.js` with the
+agreed `day_type` table, so a generated `program_type` such as
+`Lower/Upper/Lower` shows as Thai day names (manual names are shown as typed).
+UI checked against the ui-ux-pro-max guidelines (empty state with action,
+status not shown by colour alone, focus rings, 44 px targets).
+Checks actually run: `npm run lint` and `npm run build` passed;
+`programDayLabels` returned the expected labels for a generated type and
+`null` for `Full Body`, a day-count mismatch and `null`; through the proxy
+`GET /api/programs` returned 200 with an empty list on this machine, so the
+empty state is what the page shows. Cards were not checked with real
+programs yet, and nothing was clicked in a browser.
+
 ## 2026-12-08 — API modules and Onboarding page (person 2, Steps 1–2)
 
 Added `src/api/profile.js`, `src/api/equipment.js` and `src/api/programs.js`
