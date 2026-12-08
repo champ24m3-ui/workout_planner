@@ -1,4 +1,24 @@
 # Changelog
+## 2026-12-08 — API modules and Onboarding page (person 2, Steps 1–2)
+
+Added `src/api/profile.js`, `src/api/equipment.js` and `src/api/programs.js`
+covering profile GET/PATCH, equipment, user-equipment GET/PATCH, exercises,
+eligible exercises, program list/detail/create and generate preview.
+`/onboarding` now has a profile form (choice buttons with Thai labels that send
+the exact English values; 1–7 days; 30/45/60/90 minutes or typed) and an
+equipment checklist grouped by category, with Gym (select all) and Home
+(Bodyweight only) quick buttons that only tick boxes. The save button sends
+only changed profile fields (all five when no profile exists), sends the
+equipment difference (skipped when empty), then opens `/programs`. It blocks
+saving with no equipment and shows the eligible exercise count, and shows
+loading and error states.
+Checks actually run on this machine: `npm run lint` and `npm run build`
+passed. Through the dev-server proxy, the same API calls the page makes were
+run: Gym minus 2 items gave 20 user-equipment rows, then the original
+selection (1, 10, 11) was restored; an empty equipment diff and
+`days_per_week = 0` both returned 422; `minutes_per_session` 45 read back as
+45 and was set back to 60. Not clicked through in a browser yet.
+
 ## 2026-12-08 — Frontend setup (person 2, Step 0)
 
 Created `frontend/` with Vite 8 + React 19 (JavaScript) + Tailwind CSS v4 +
