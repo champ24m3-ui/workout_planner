@@ -1,4 +1,29 @@
 # Changelog
+## 2026-12-09 — New program page (person 2, Step 3.5)
+
+`/programs/new` loads the profile (no profile → a card linking to
+`/onboarding`) and offers the five play styles as cards, with "ให้ระบบเลือก
+ให้" first, marked "แนะนำ" and selected; styles that need more days per week
+are disabled and say how many days they need. Freestyle shows one day-type
+dropdown per day (starts at `min(days_per_week, 6)` rows; add or remove between
+1 and `days_per_week`). "สร้างตาราง" calls `POST /programs/generate/preview`
+with `{split}` or `{days}`. The draft is shown per day with Thai exercise
+names, muscle group, sets × reps, RPE and rest; each day header has a day-type
+dropdown that re-requests the draft with only that day changed, "สุ่มท่าใหม่"
+re-requests with the current days, the name is editable (1–100 characters),
+and all buttons are disabled while a request runs. "ใช้ตารางนี้" sends
+`{...program, program_name}` to `POST /programs` and opens `/programs/<id>`.
+Preview errors are shown as returned, with a link to `/onboarding` when they
+mention equipment or the profile; 404 `Not Found`/405 shows "ระบบสร้างโปรแกรมยัง
+ไม่พร้อม". The real endpoint was available, so no mock was used.
+Checks actually run (HTTP through the dev proxy, profile of 4 days):
+`npm run build` passed; auto gave Upper/Lower/Upper/Lower; changing day 1 to
+lower gave Legs/Core exercises on day 1; Freestyle legs/upper/legs gave
+exactly that; four previews left `GET /programs` at 0; five days returned the
+422 message; one test program ("ทดสอบ Step 3.5", id 1) was saved with the
+page's payload and read back with all 20 exercises. Not yet checked: clicking
+through the page in a browser, and the disabled styles with a 1-day profile.
+`/programs/<id>` is still the Step 4 placeholder.
 ## 2026-12-09 — Onboarding steps, icons and nav underline (person 2)
 
 `/onboarding` for a user without a profile is now three steps with a "ขั้นที่
