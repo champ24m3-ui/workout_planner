@@ -1,4 +1,16 @@
 # Changelog
+## 2026-12-09 — Theme rules for person 3 (person 2)
+
+Added section 4.1 "ธีมและหน้าตา" to `docs/team/FRONTEND_SHARED.md`, which
+person 3's agent reads through `AGENTS.md`: run `npm install` after pulling;
+use only the theme colour classes from `src/index.css` (table of which class
+for what, no raw Tailwind palette colours); `font-display` for headings and
+big numbers without bold/italic; square corners, no icon tiles, lucide icons;
+START-only start button; no made-up numbers; the bottom menu and `main`
+padding from `App.jsx`, so pages must not put `fixed bottom-0` over the menu;
+the shared `lib/` helpers and `ProgramStatusBadge`; and ask person 2 before
+changing `index.css` or the bars in `App.jsx`. Docs only; no code changed.
+
 ## 2026-12-09 — "Sport v2" look (person 2)
 
 From design mock-ups the user picked the dark "sport" direction; after trying a

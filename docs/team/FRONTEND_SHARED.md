@@ -98,6 +98,56 @@ frontend/
 Vite จะ proxy ไปที่ `http://127.0.0.1:8000/profile` (ตัด `/api` ออก) จึงไม่ต้องตั้ง CORS
 และ path ของหน้าเว็บ (`/programs`) ไม่ชนกับ path ของ API
 
+### 4.1 ธีมและหน้าตา (ตกลงแล้ว 2026-12-09 — agent ต้องทำตาม)
+
+ทั้งเว็บใช้ธีมมืดแบบ "สปอร์ต v2" สีและฟอนต์กำหนดไว้ที่เดียวใน `src/index.css`
+(Tailwind v4 `@theme`) ทุกหน้าต้องใช้ชื่อสีจากธีม เพื่อให้แก้ที่เดียวแล้วทุกหน้าเปลี่ยนตาม
+
+**หลัง `git pull` ให้รัน `npm install` ใน `frontend/` อีกครั้ง** (เพิ่มแพ็กเกจไอคอน `lucide-react`)
+
+**สี — ใช้ชื่อเหล่านี้เท่านั้น** ห้ามใช้สี Tailwind ตรง ๆ เช่น `slate-*`, `gray-*`,
+`indigo-*`, `bg-white`, `text-black`, `red-*` หรือค่า hex ใน className
+
+| ใช้ทำอะไร | class |
+| --- | --- |
+| พื้นหลังหน้า | `bg-ink` (body ตั้งไว้แล้ว ไม่ต้องใส่ซ้ำ) |
+| กล่อง / การ์ด / ช่องกรอก | `bg-surface`; hover หรือปุ่มรอง `bg-surface-2` |
+| เส้นขอบ / เส้นคั่น | `border-line`; ขอบช่องกรอก `border-line-strong` |
+| ตัวหนังสือ | หลัก `text-fg`, รอง `text-muted`, เล็ก/ลำดับ `text-subtle` |
+| ปุ่มหลัก / สิ่งที่เลือก / "วันนี้" | `bg-brand text-on-brand`, hover `hover:bg-brand-hover`; ข้อความเน้น `text-brand` |
+| เสร็จแล้ว (เช่น เซ็ตที่ทำครบ) | `bg-done` หรือ `text-done` (สีขาว แยกจากสีปุ่ม) |
+| ผิดพลาด | `text-danger`, พื้น `bg-danger-bg`, ขอบ `border-danger` |
+| เตือน | `text-warn` |
+| focus ของปุ่ม/ลิงก์ | `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-ink` |
+
+**ตัวอักษรและรูปทรง**
+- หัวข้อหน้าและตัวเลขใหญ่ (เช่น น้ำหนัก, sets×reps) ใช้ `font-display` (Anton)
+  Anton มีน้ำหนักเดียว: **ห้ามใส่ `font-bold`/`font-extrabold`/`italic` คู่กับ `font-display`**
+  ข้อความไทยทั่วไปใช้ฟอนต์ปกติ (Kanit) ไม่ต้องใส่ class
+- หัวข้อหน้าเป็นภาษาอังกฤษตัวใหญ่ + ชื่อไทยใต้ เช่น
+  `<h1><span className="block font-display text-6xl leading-[0.9]">HISTORY</span><span className="mt-1 block text-lg font-bold">ประวัติการฝึก</span></h1>`
+- มุมใช้ `rounded-sm` (เหลี่ยม) ไม่ใช้ `rounded-xl`/`rounded-2xl`, ไม่ใส่ `shadow`
+- ไม่ใช้กล่องสีรองไอคอน (icon tile) — ใส่ไอคอนเปล่า ๆ ได้
+- ไอคอนใช้ `lucide-react` เท่านั้น (ห้ามใช้ emoji เป็นไอคอน) ใส่ `aria-hidden="true"` เมื่อมีข้อความกำกับอยู่แล้ว
+- ปุ่มเริ่มฝึกเขียนแค่ `START` (ดูตัวอย่าง `StartLink` ใน `pages/Dashboard.jsx`)
+- อย่าแสดงตัวเลขที่ไม่มีข้อมูลจริง (เช่น streak, PR) เป็นตัวเลขสมมติ
+- ถ้าใช้สีบอกสถานะ ต้องมีข้อความหรือตัวเลขกำกับด้วย ไม่ใช้สีอย่างเดียว
+
+**Layout ที่ `App.jsx` จัดให้แล้ว**
+- แถบบนมีแค่โลโก้ `WRKT/`; **เมนูหลักอยู่ด้านล่างจอ** (`fixed bottom-0`) ทุกขนาดจอ
+- `<main>` มี `max-w-3xl px-4 pt-6 pb-28` อยู่แล้ว หน้าไม่ต้องใส่ความกว้าง/padding รอบนอกซ้ำ
+- ถ้าหน้าไหนต้องมีปุ่มติดด้านล่าง (เช่นปุ่มบันทึกใน Logger) ให้ใช้ `sticky bottom-20`
+  หรือวางไว้ท้ายเนื้อหา **ห้ามใช้ `fixed bottom-0` ทับเมนู**
+
+**ของกลางที่ใช้ได้ (ของคนที่ 2 — ใช้ได้ แต่ถ้าจะแก้ให้บอกก่อน)**
+- `lib/labels.js` — ชื่อไทยของกล้ามเนื้อ/จุดเน้น/ระดับ/สถานที่: `muscleLabel()`, `focusLabel()`, `LEVEL_LABELS`, `LOCATION_LABELS`
+- `lib/format.js` — `localDate()`, `localDateTime()`, `toNumber()`, `formatRest()`, `formatDate()`
+- `lib/dayTypes.js` — `dayTypeLabel()`, `programDayLabels()` (ชื่อวันของโปรแกรม)
+- `components/ProgramStatusBadge.jsx`
+
+**ห้ามแก้ `src/index.css` หรือแถบบน/เมนูล่างใน `App.jsx` โดยไม่บอกคนที่ 2**
+(การเพิ่ม `<Route>` ของตัวเองใน `App.jsx` ทำได้ตามปกติ)
+
 ## 5. API cheat sheet (backend ที่มีอยู่แล้ว)
 
 รายละเอียดเต็มดูที่ Swagger `/docs` หรือ [BACKEND_SPEC.md](../BACKEND_SPEC.md)
