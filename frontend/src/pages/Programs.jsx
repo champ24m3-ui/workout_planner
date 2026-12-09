@@ -4,17 +4,8 @@ import { ArrowRight, CalendarDays, ClipboardList, Flag, LoaderCircle, Plus, Targ
 import { getPrograms } from "../api/programs";
 import { formatDate } from "../lib/format";
 import { programDayLabels } from "../lib/dayTypes";
-
-const FOCUS_LABELS = {
-  "Build muscle": "เพิ่มกล้ามเนื้อ",
-  "Lose fat": "ลดไขมัน",
-  "General fitness": "สุขภาพทั่วไป",
-};
-
-// สถานะแสดงเป็นข้อความเสมอ (ไม่ใช้สีอย่างเดียว)
-const STATUS_STYLES = {
-  ACTIVE: { label: "กำลังใช้", className: "bg-emerald-100 text-emerald-800" },
-};
+import { focusLabel } from "../lib/labels";
+import ProgramStatusBadge from "../components/ProgramStatusBadge";
 
 const FOCUS_RING =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2";
@@ -31,19 +22,6 @@ function NewProgramButton({ className = "" }) {
   );
 }
 
-function StatusBadge({ status }) {
-  if (!status) return null;
-  const style = STATUS_STYLES[status.toUpperCase()] ?? {
-    label: status,
-    className: "bg-slate-100 text-slate-700",
-  };
-  return (
-    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${style.className}`}>
-      {style.label}
-    </span>
-  );
-}
-
 function describeDays(programType) {
   const labels = programDayLabels(programType);
   if (labels) return `${labels.length} วัน/สัปดาห์ · ${labels.join(" / ")}`;
@@ -52,7 +30,7 @@ function describeDays(programType) {
 
 function ProgramCard({ program }) {
   const days = describeDays(program.program_type);
-  const focus = program.focus_area ? FOCUS_LABELS[program.focus_area] ?? program.focus_area : null;
+  const focus = focusLabel(program.focus_area);
   return (
     <li>
       <Link
@@ -61,7 +39,7 @@ function ProgramCard({ program }) {
       >
         <div className="flex items-start justify-between gap-3">
           <h2 className="font-bold text-slate-900">{program.program_name}</h2>
-          <StatusBadge status={program.status} />
+          <ProgramStatusBadge status={program.status} />
         </div>
         <dl className="mt-2 space-y-1.5 text-sm text-slate-600">
           {focus && (

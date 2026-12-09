@@ -1,4 +1,23 @@
 # Changelog
+## 2026-12-09 — Program View page (person 2, Step 4)
+
+`/programs/:programId` loads `GET /programs/{id}` and `GET /exercises`, groups
+exercises by `day_order` into "วันที่ N" cards sorted by `exercise_order`, and
+adds the Thai day name from `program_type` only when its count matches the
+number of days. Each exercise shows its name, muscle group, sets × reps, target
+RPE, rest ("1 นาที 30 วินาที") and target weight (`null` → "ครั้งแรก — เลือก
+น้ำหนักเอง", otherwise `Number(x)` kg). Each day has "เริ่มฝึกวันนี้", which
+goes to `/logger?programId=<id>&day=<day_order>` (person 3's page). A note says
+saved programs cannot be edited, with a link to `/programs/new`. 404, or 422
+for a non-numeric id, shows "ไม่พบโปรแกรม" with a link back. Moved the Thai
+muscle-group and goal labels to `src/lib/labels.js`, and the status badge to
+`src/components/ProgramStatusBadge.jsx`, so Programs, NewProgram and Program
+View share them.
+Checks actually run: `npm run build` passed; the dev server served the changed
+files; through the proxy test program 1 has days 1–4 whose labels came out as
+ส่วนบน/ส่วนล่าง/ส่วนบน/ส่วนล่าง, its target weights are all `null`, and RPE
+`"9.0"` converts to 9; `GET /programs/9999` returned 404 and
+`GET /programs/abc` 422. Not yet checked in a browser.
 ## 2026-12-09 — New program page (person 2, Step 3.5)
 
 `/programs/new` loads the profile (no profile → a card linking to

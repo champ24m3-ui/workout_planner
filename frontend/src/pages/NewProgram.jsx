@@ -19,6 +19,7 @@ import { getExercises } from "../api/equipment";
 import { createProgram, previewProgram } from "../api/programs";
 import { DAY_TYPES, dayTypeLabel } from "../lib/dayTypes";
 import { formatRest } from "../lib/format";
+import { muscleLabel } from "../lib/labels";
 
 // สไตล์การเล่น (FRONTEND_SHARED ข้อ 7) — minDays = จำนวนวัน/สัปดาห์ขั้นต่ำ
 const STYLES = [
@@ -59,19 +60,6 @@ const STYLES = [
     minDays: 1,
   },
 ];
-
-const MUSCLE_LABELS = {
-  Chest: "อก",
-  Back: "หลัง",
-  Shoulders: "ไหล่",
-  Biceps: "หน้าแขน",
-  Triceps: "หลังแขน",
-  Legs: "ขา",
-  Core: "ท้อง",
-  "Full Body": "ทั้งตัว",
-  Arms: "แขน",
-  Neck: "คอ",
-};
 
 const NAME_MAX = 100;
 const MAX_FREESTYLE_START = 6; // จำนวนแถวเริ่มต้นของ Freestyle = min(days_per_week, 6)
@@ -194,7 +182,7 @@ function DraftDay({ day, items, exerciseMap, busy, onChangeType }) {
       <ol className="divide-y divide-slate-100">
         {items.map((item) => {
           const exercise = exerciseMap.get(item.exercise_id);
-          const muscle = exercise ? MUSCLE_LABELS[exercise.muscle_group] ?? exercise.muscle_group : null;
+          const muscle = muscleLabel(exercise?.muscle_group);
           return (
             <li key={item.exercise_order} className="flex gap-3 px-4 py-3">
               <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
