@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, CalendarDays, ClipboardList, Flag, LoaderCircle, Plus, Target } from "lucide-react";
+import { ArrowRight, CalendarDays, Flag, LoaderCircle, Plus, Target } from "lucide-react";
 import { getPrograms } from "../api/programs";
 import { formatDate } from "../lib/format";
 import { programDayLabels } from "../lib/dayTypes";
@@ -8,13 +8,13 @@ import { focusLabel } from "../lib/labels";
 import ProgramStatusBadge from "../components/ProgramStatusBadge";
 
 const FOCUS_RING =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-ink";
 
 function NewProgramButton({ className = "" }) {
   return (
     <Link
       to="/programs/new"
-      className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 ${FOCUS_RING} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-sm bg-brand px-4 py-2 font-semibold text-on-brand transition-colors duration-150 hover:bg-brand-hover ${FOCUS_RING} ${className}`}
     >
       <Plus className="h-5 w-5" aria-hidden="true" />
       สร้างโปรแกรมใหม่
@@ -35,36 +35,36 @@ function ProgramCard({ program }) {
     <li>
       <Link
         to={`/programs/${program.program_id}`}
-        className={`block rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-colors duration-150 hover:border-indigo-300 hover:bg-indigo-50/40 ${FOCUS_RING}`}
+        className={`block rounded-sm border border-line bg-surface p-4 transition-colors duration-150 hover:border-brand hover:bg-surface-2 ${FOCUS_RING}`}
       >
         <div className="flex items-start justify-between gap-3">
-          <h2 className="font-bold text-slate-900">{program.program_name}</h2>
+          <h2 className="font-bold text-fg">{program.program_name}</h2>
           <ProgramStatusBadge status={program.status} />
         </div>
-        <dl className="mt-2 space-y-1.5 text-sm text-slate-600">
+        <dl className="mt-2 space-y-1.5 text-sm text-muted">
           {focus && (
             <div className="flex items-center gap-1.5">
-              <Target className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+              <Target className="h-4 w-4 shrink-0 text-subtle" aria-hidden="true" />
               <dt>เป้าหมาย:</dt>
               <dd>{focus}</dd>
             </div>
           )}
           {days && (
             <div className="flex items-center gap-1.5">
-              <CalendarDays className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+              <CalendarDays className="h-4 w-4 shrink-0 text-subtle" aria-hidden="true" />
               <dt>ตาราง:</dt>
               <dd>{days}</dd>
             </div>
           )}
           {program.start_date && (
             <div className="flex items-center gap-1.5">
-              <Flag className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+              <Flag className="h-4 w-4 shrink-0 text-subtle" aria-hidden="true" />
               <dt>เริ่ม:</dt>
               <dd>{formatDate(program.start_date)}</dd>
             </div>
           )}
         </dl>
-        <p className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-indigo-700">
+        <p className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-brand">
           ดูตารางฝึก
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </p>
@@ -93,14 +93,14 @@ export default function Programs() {
 
   if (error) {
     return (
-      <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+      <div role="alert" className="rounded-sm border border-danger/40 bg-danger-bg p-4 text-danger">
         โหลดรายการโปรแกรมไม่สำเร็จ: {error}
       </div>
     );
   }
   if (programs === null) {
     return (
-      <p role="status" className="flex items-center gap-2 text-slate-600">
+      <p role="status" className="flex items-center gap-2 text-muted">
         <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
         กำลังโหลด...
       </p>
@@ -111,21 +111,21 @@ export default function Programs() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">โปรแกรมของฉัน</h1>
+          <h1>
+            <span className="block font-display text-6xl leading-[0.9]">PROGRAMS</span>
+          <span className="mt-1 block text-lg font-bold">โปรแกรมของฉัน</span>
+          </h1>
           {programs.length > 0 && (
-            <p className="text-sm text-slate-600">ทั้งหมด {programs.length} โปรแกรม · ใหม่สุดอยู่บน</p>
+            <p className="text-sm text-muted">ทั้งหมด {programs.length} โปรแกรม · ใหม่สุดอยู่บน</p>
           )}
         </div>
         {programs.length > 0 && <NewProgramButton />}
       </div>
 
       {programs.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-700">
-            <ClipboardList className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <p className="font-semibold text-slate-800">ยังไม่มีโปรแกรม</p>
-          <p className="mt-1 text-sm text-slate-600">
+        <div className="border border-dashed border-line-strong p-8 text-center">
+          <p className="font-semibold text-fg">ยังไม่มีโปรแกรม</p>
+          <p className="mt-1 text-sm text-muted">
             ให้ระบบจัดตารางฝึกตามข้อมูลและอุปกรณ์ที่คุณตั้งไว้
           </p>
           <NewProgramButton className="mt-4" />

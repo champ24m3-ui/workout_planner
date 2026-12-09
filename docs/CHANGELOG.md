@@ -1,4 +1,36 @@
 # Changelog
+## 2026-12-09 — "Sport v2" look (person 2)
+
+From design mock-ups the user picked the dark "sport" direction; after trying a
+"v3" that followed the ui-ux-pro-max guidance (orange, Barlow Condensed) the
+user preferred "v2", kept with v3's fixes. `src/index.css` holds the theme in one
+place as Tailwind `@theme` tokens (`bg-ink`, `bg-surface`, `border-line`,
+`text-fg`/`text-muted`/`text-subtle`, `bg-brand` lime #D4FF3A for actions and
+the selected item, `bg-done` white for finished, `text-danger`,
+`font-display`), with a dark base and a reduced-motion rule; `index.html`
+loads Anton (display, one weight) and Kanit from Google Fonts. The top nav,
+Onboarding, Programs, NewProgram, Program View and Dashboard use these tokens
+(square corners, no icon tiles, big Anton English headings with the Thai title
+under them). Dashboard shows the next day of the current program as a large
+slanted title with a faint day number behind it (next day = this week's
+sessions of that program, modulo its days), a weekly goal bar (this week's
+sessions out of `days_per_week`, done white, next lime, with the number and
+text, not colour alone), the first three exercises and a START button to the
+logger, then the latest workout and a one-line profile summary. Program View
+shows one day at a time with 01/02/… day tabs and one START button for the
+selected day. No streak or PR is shown, since there is no data for them yet.
+The main menu moved to a fixed bottom bar on every screen size (หน้าหลัก ·
+โปรแกรม · ประวัติ · ตั้งค่า, icon above label, lime underline under the current
+page, iPhone safe-area padding); the top bar keeps only the WRKT/ logo, and
+`main` leaves 7rem at the bottom so the bar never covers content.
+Person 3's pages pick up the colours, fonts and both bars from `App.jsx` and the tokens.
+Checks actually run: `npm run build` passed and the built CSS contains the
+theme and arbitrary classes; a script found no unused icon imports (lint is
+still blocked by Smart App Control); computed contrast of the text tokens on
+their backgrounds is 5.8:1 or higher; the dev server served the changed files;
+through the proxy the current program (id 2, Push/Pull/Legs/Push) with 0
+sessions gives next day 1, "PUSH". Not yet checked in a browser.
+
 ## 2026-12-09 — Review fixes (person 2)
 
 Fixed three bugs found by a code review of `feat/onboarding`:

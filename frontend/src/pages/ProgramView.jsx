@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, CalendarDays, Info, LoaderCircle, Play, SearchX, Target } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeft, ArrowRight, LoaderCircle } from "lucide-react";
 import { getProgram } from "../api/programs";
 import { getExercises } from "../api/equipment";
 import { programDayLabels } from "../lib/dayTypes";
@@ -9,63 +9,63 @@ import { focusLabel, muscleLabel } from "../lib/labels";
 import ProgramStatusBadge from "../components/ProgramStatusBadge";
 
 const FOCUS_RING =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-ink";
 
 function BackLink() {
   return (
     <Link
       to="/programs"
-      className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-medium text-indigo-700 hover:underline ${FOCUS_RING}`}
+      className={`inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-fg ${FOCUS_RING}`}
     >
-      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-      โปรแกรมทั้งหมด
+      <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+      โปรแกรมของฉัน
     </Link>
   );
 }
 
-// น้ำหนักเป้าหมาย: null = ยังไม่เคยฝึก (ห้ามแสดงเป็น 0)
-function targetWeightText(value) {
-  const weight = toNumber(value);
-  return weight === null ? "ครั้งแรก — เลือกน้ำหนักเอง" : `${weight} kg`;
-}
-
-function ExerciseRow({ item, exercise }) {
+function ExerciseCard({ item, exercise }) {
   const muscle = muscleLabel(exercise?.muscle_group);
   const rpe = toNumber(item.target_rpe);
+  // น้ำหนักเป้าหมาย: null = ยังไม่เคยฝึก (ห้ามแสดงเป็น 0)
+  const weight = toNumber(item.target_weight);
   return (
-    <li className="flex gap-3 px-4 py-3">
-      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
-        {item.exercise_order}
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 bg-surface px-4 py-3.5">
+      <h3 className="font-medium">{exercise?.exercise_name ?? `ท่า #${item.exercise_id}`}</h3>
+      <span className="row-span-2 font-display text-3xl leading-none">
+        {item.target_sets}×{item.rep_min}–{item.rep_max}
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="font-medium text-slate-900">
-          {exercise?.exercise_name ?? `ท่า #${item.exercise_id}`}
-          {muscle && <span className="ml-1.5 text-sm font-normal text-slate-500">· {muscle}</span>}
-        </p>
-        <p className="text-sm text-slate-700">
-          {item.target_sets} เซ็ต × {item.rep_min}–{item.rep_max} ครั้ง
-          {rpe !== null && <span> · RPE {rpe}</span>}
-          <span> · พัก {formatRest(item.target_rest_seconds)}</span>
-        </p>
-        <p className="text-sm text-slate-500">น้ำหนัก: {targetWeightText(item.target_weight)}</p>
-      </div>
+      <p className="text-sm text-muted">
+        {[muscle, rpe !== null ? `RPE ${rpe}` : null, `พัก ${formatRest(item.target_rest_seconds)}`]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      <p className={`col-span-2 mt-1 text-sm ${weight === null ? "text-brand-soft" : "text-fg"}`}>
+        {weight === null ? (
+          "ครั้งแรก — เลือกน้ำหนักเอง"
+        ) : (
+          <>
+            เป้าหมาย <b className="font-display text-lg font-normal">{weight} KG</b>
+          </>
+        )}
+      </p>
     </li>
   );
 }
 
 export default function ProgramView() {
   const { programId } = useParams();
-  const navigate = useNavigate();
   const [program, setProgram] = useState(null);
   const [exercises, setExercises] = useState([]);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState("");
+  const [selectedDay, setSelectedDay] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
     setProgram(null);
     setNotFound(false);
     setError("");
+    setSelectedDay(null);
     Promise.all([getProgram(programId), getExercises()])
       .then(([loadedProgram, allExercises]) => {
         if (cancelled) return;
@@ -108,13 +108,8 @@ export default function ProgramView() {
     return (
       <div className="space-y-4">
         <BackLink />
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-            <SearchX className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <p className="font-semibold text-slate-800">ไม่พบโปรแกรม</p>
-          <p className="mt-1 text-sm text-slate-600">โปรแกรมนี้อาจไม่มีอยู่ ลองเลือกจากรายการโปรแกรม</p>
-        </div>
+        <h1 className="font-display text-6xl leading-none">NOT FOUND</h1>
+        <p className="text-muted">ไม่พบโปรแกรม — โปรแกรมนี้อาจไม่มีอยู่ ลองเลือกจากรายการโปรแกรม</p>
       </div>
     );
   }
@@ -122,7 +117,7 @@ export default function ProgramView() {
     return (
       <div className="space-y-4">
         <BackLink />
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+        <div role="alert" className="border border-danger/40 bg-danger-bg p-4 text-danger">
           โหลดโปรแกรมไม่สำเร็จ: {error}
         </div>
       </div>
@@ -130,7 +125,7 @@ export default function ProgramView() {
   }
   if (!program) {
     return (
-      <p role="status" className="flex items-center gap-2 text-slate-600">
+      <p role="status" className="flex items-center gap-2 text-muted">
         <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
         กำลังโหลด...
       </p>
@@ -140,73 +135,86 @@ export default function ProgramView() {
   // ชื่อวันจาก program_type ("Lower/Upper/Lower") ถ้าจำนวนตรงกับจำนวนวัน ไม่ตรงก็แสดงแค่ "วันที่ N"
   const dayLabels = programDayLabels(program.program_type, days.length);
   const focus = focusLabel(program.focus_area);
+  const current = days.find((d) => d.dayOrder === selectedDay) ?? days[0];
+  const currentIndex = days.indexOf(current);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="space-y-2">
         <BackLink />
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <h1 className="text-2xl font-bold">{program.program_name}</h1>
+        <h1 className="font-display text-5xl leading-[0.95]">{program.program_name}</h1>
+        <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+          {focus && <span>{focus} ·</span>}
+          <span>{days.length} วัน/สัปดาห์</span>
           <ProgramStatusBadge status={program.status} />
-        </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
-          {focus && (
-            <span className="inline-flex items-center gap-1.5">
-              <Target className="h-4 w-4 text-slate-400" aria-hidden="true" />
-              {focus}
-            </span>
-          )}
-          <span className="inline-flex items-center gap-1.5">
-            <CalendarDays className="h-4 w-4 text-slate-400" aria-hidden="true" />
-            {days.length} วัน/สัปดาห์
-          </span>
-        </div>
+        </p>
       </div>
 
-      <p className="flex gap-2 rounded-lg bg-slate-100 p-3 text-sm text-slate-700">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-        <span>
-          แก้ตารางที่บันทึกแล้วไม่ได้ — ถ้าต้องการเปลี่ยนให้{" "}
-          <Link to="/programs/new" className="font-medium text-indigo-700 underline underline-offset-2">
-            สร้างโปรแกรมใหม่
-          </Link>
-        </span>
-      </p>
-
       {days.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-slate-600">
-          โปรแกรมนี้ยังไม่มีท่าฝึก
-        </p>
+        <p className="border border-dashed border-line-strong p-6 text-center text-muted">โปรแกรมนี้ยังไม่มีท่าฝึก</p>
       ) : (
-        days.map(({ dayOrder, items }, index) => (
-          <section
-            key={dayOrder}
-            aria-labelledby={`day-${dayOrder}`}
-            className="rounded-xl border border-slate-200 bg-white shadow-sm"
+        <>
+          <div
+            role="tablist"
+            aria-label="เลือกวัน"
+            className="grid gap-1"
+            style={{ gridTemplateColumns: `repeat(${Math.min(days.length, 7)}, minmax(0, 1fr))` }}
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
-              <h2 id={`day-${dayOrder}`} className="font-bold">
-                วันที่ {dayOrder}
-                {dayLabels && <span className="font-normal text-slate-500"> · {dayLabels[index]}</span>}
-                <span className="ml-2 text-sm font-normal text-slate-500">({items.length} ท่า)</span>
-              </h2>
-              <button
-                type="button"
-                onClick={() => navigate(`/logger?programId=${program.program_id}&day=${dayOrder}`)}
-                className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 ${FOCUS_RING}`}
-              >
-                <Play className="h-4 w-4" aria-hidden="true" />
-                เริ่มฝึกวันนี้
-              </button>
-            </div>
-            <ol className="divide-y divide-slate-100">
-              {items.map((item) => (
-                <ExerciseRow key={item.program_exercise_id} item={item} exercise={exerciseMap.get(item.exercise_id)} />
+            {days.map(({ dayOrder }, index) => {
+              const selected = dayOrder === current.dayOrder;
+              return (
+                <button
+                  key={dayOrder}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls="day-panel"
+                  onClick={() => setSelectedDay(dayOrder)}
+                  className={`flex min-h-16 flex-col justify-center px-2.5 text-left transition-colors duration-150 ${FOCUS_RING} ${
+                    selected ? "bg-brand text-on-brand" : "bg-surface text-fg hover:bg-surface-2"
+                  }`}
+                >
+                  <span className="font-display text-2xl leading-none">
+                    {String(dayOrder).padStart(2, "0")}
+                  </span>
+                  <span className={`truncate text-xs ${selected ? "font-bold" : "text-muted"}`}>
+                    {dayLabels ? dayLabels[index] : `วันที่ ${dayOrder}`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <section id="day-panel" role="tabpanel" aria-label={`วันที่ ${current.dayOrder}`} className="space-y-2">
+            <p className="text-sm font-medium">
+              วันที่ {current.dayOrder}
+              {dayLabels && ` · ${dayLabels[currentIndex]}`} — {current.items.length} ท่า ·{" "}
+              {current.items.reduce((sum, i) => sum + i.target_sets, 0)} เซ็ต
+            </p>
+            <ol className="space-y-2">
+              {current.items.map((item) => (
+                <ExerciseCard key={item.program_exercise_id} item={item} exercise={exerciseMap.get(item.exercise_id)} />
               ))}
             </ol>
           </section>
-        ))
+
+          <Link
+            to={`/logger?programId=${program.program_id}&day=${current.dayOrder}`}
+            aria-label={`เริ่มฝึกวันที่ ${current.dayOrder}`}
+            className={`flex min-h-16 items-center justify-between bg-brand px-6 text-on-brand transition-colors duration-150 hover:bg-brand-hover ${FOCUS_RING}`}
+          >
+            <span className="font-display text-3xl tracking-wider">START</span>
+            <ArrowRight className="h-7 w-7" strokeWidth={2.6} aria-hidden="true" />
+          </Link>
+        </>
       )}
+
+      <p className="text-xs text-muted">
+        แก้ตารางที่บันทึกแล้วไม่ได้ ·{" "}
+        <Link to="/programs/new" className={`text-brand underline underline-offset-2 hover:text-brand-hover ${FOCUS_RING}`}>
+          สร้างโปรแกรมใหม่
+        </Link>
+      </p>
     </div>
   );
 }

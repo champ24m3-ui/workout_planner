@@ -107,11 +107,11 @@ function toPayloadValue(field, value) {
 
 // วงแหวน focus สำหรับคนใช้คีย์บอร์ด (แสดงเฉพาะตอนกด Tab ไม่แสดงตอนคลิก)
 const FOCUS_RING =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-ink";
 
 function RequiredMark() {
   return (
-    <span className="ml-0.5 text-red-600" aria-hidden="true">
+    <span className="ml-0.5 text-danger" aria-hidden="true">
       *
     </span>
   );
@@ -120,7 +120,7 @@ function RequiredMark() {
 function FieldError({ id, message }) {
   if (!message) return null;
   return (
-    <p id={id} className="mt-2 text-sm font-medium text-red-700">
+    <p id={id} className="mt-2 text-sm font-medium text-danger">
       {message}
     </p>
   );
@@ -132,7 +132,7 @@ function ChoiceGroup({ id, label, options, value, onChange, required, error, chi
   const asCards = options.some((option) => option.icon);
   return (
     <fieldset id={id} tabIndex={-1} aria-describedby={error ? errorId : undefined} className="outline-none">
-      <legend className="mb-2 text-sm font-semibold text-slate-700">
+      <legend className="mb-2 text-sm font-semibold text-muted">
         {label}
         {required && <RequiredMark />}
       </legend>
@@ -141,17 +141,17 @@ function ChoiceGroup({ id, label, options, value, onChange, required, error, chi
           const selected = option.value === value;
           const Icon = option.icon;
           const stateClass = selected
-            ? "border-indigo-600 bg-indigo-600 text-white"
+            ? "border-brand bg-brand text-on-brand"
             : error
-              ? "border-red-400 bg-white text-slate-700 hover:bg-slate-100"
-              : "border-slate-300 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50";
+              ? "border-danger bg-surface text-muted hover:bg-surface-2"
+              : "border-line-strong bg-surface text-muted hover:border-brand hover:bg-surface-2";
           return (
             <button
               key={option.value}
               type="button"
               aria-pressed={selected}
               onClick={() => onChange(option.value)}
-              className={`rounded-xl border text-sm font-medium transition-colors duration-150 ${FOCUS_RING} ${stateClass} ${
+              className={`rounded-sm border text-sm font-medium transition-colors duration-150 ${FOCUS_RING} ${stateClass} ${
                 asCards
                   ? "flex min-h-20 flex-col items-center justify-center gap-1.5 px-3 py-3"
                   : "min-h-11 px-4 py-2"
@@ -174,14 +174,12 @@ function SectionHeading({ index, headingRef }) {
   const { icon: Icon, title, hint } = STEPS[index];
   return (
     <div className="flex items-start gap-3">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
-        <Icon className="h-5 w-5" aria-hidden="true" />
-      </div>
+      <Icon className="mt-1 h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
       <div>
         <h2 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="text-lg font-bold outline-none">
           {title}
         </h2>
-        <p className="text-sm text-slate-600">{hint}</p>
+        <p className="text-sm text-muted">{hint}</p>
       </div>
     </div>
   );
@@ -191,8 +189,12 @@ function SectionHeading({ index, headingRef }) {
 function StepHeader({ step, headingRef }) {
   return (
     <div className="space-y-3">
-      <p className="text-sm font-semibold text-indigo-700">
-        ขั้นที่ {step + 1}/{STEPS.length}
+      <p className="flex items-baseline gap-2 text-sm font-semibold text-brand">
+        <span className="font-display text-3xl leading-none">
+          {String(step + 1).padStart(2, "0")}
+          <span className="text-subtle">/{String(STEPS.length).padStart(2, "0")}</span>
+        </span>
+        ขั้นที่ {step + 1} จาก {STEPS.length}
       </p>
       <div
         className="flex gap-1.5"
@@ -207,7 +209,7 @@ function StepHeader({ step, headingRef }) {
           <div
             key={s.title}
             className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
-              index <= step ? "bg-indigo-600" : "bg-slate-200"
+              index <= step ? "bg-brand" : "bg-line-strong"
             }`}
           />
         ))}
@@ -449,7 +451,7 @@ export default function Onboarding() {
 
   if (loading) {
     return (
-      <p role="status" className="flex items-center gap-2 text-slate-600">
+      <p role="status" className="flex items-center gap-2 text-muted">
         <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
         กำลังโหลด...
       </p>
@@ -457,7 +459,7 @@ export default function Onboarding() {
   }
   if (loadError) {
     return (
-      <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+      <div role="alert" className="rounded-sm border border-danger/40 bg-danger-bg p-4 text-danger">
         โหลดข้อมูลไม่สำเร็จ: {loadError}
       </div>
     );
@@ -470,7 +472,7 @@ export default function Onboarding() {
   // ในโหมดแก้ไข แต่ละส่วนมีหัวข้อของตัวเองและเส้นคั่น
   const editHeading = (index) =>
     editMode && (
-      <div className={index > 0 ? "border-t border-slate-100 pt-6" : undefined}>
+      <div className={index > 0 ? "border-t border-line pt-6" : undefined}>
         <SectionHeading index={index} />
       </div>
     );
@@ -479,20 +481,23 @@ export default function Onboarding() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">ตั้งค่าผู้ใช้</h1>
-        <p className="text-sm text-slate-600">
+        <h1>
+          <span className="block font-display text-6xl leading-[0.9]">SETUP</span>
+          <span className="mt-1 block text-lg font-bold">ตั้งค่าผู้ใช้</span>
+        </h1>
+        <p className="text-sm text-muted">
           {savedProfile
             ? "แก้ไขข้อมูลที่ต้องการ แล้วกดบันทึกท้ายหน้า"
             : "เริ่มต้นใช้งาน — ตอบ 3 ขั้นสั้น ๆ เพื่อให้ระบบจัดโปรแกรมให้"}
         </p>
       </div>
 
-      <section className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="space-y-6 rounded-sm border border-line bg-surface p-5">
         {!editMode && <StepHeader step={step} headingRef={headingRef} />}
 
         {required && step < 2 && (
-          <p className="text-sm text-slate-600">
-            ช่องที่มี <span className="text-red-600">*</span> ต้องกรอก
+          <p className="text-sm text-muted">
+            ช่องที่มี <span className="text-danger">*</span> ต้องกรอก
           </p>
         )}
 
@@ -550,7 +555,7 @@ export default function Onboarding() {
               required={required}
               error={fieldErrors.minutes_per_session}
             >
-              <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
+              <label className="mt-3 flex items-center gap-2 text-sm text-muted">
                 หรือพิมพ์เอง
                 <input
                   type="number"
@@ -563,8 +568,8 @@ export default function Onboarding() {
                   aria-describedby={
                     fieldErrors.minutes_per_session ? "minutes_per_session-error" : undefined
                   }
-                  className={`min-h-11 w-24 rounded-lg border px-3 py-2 text-base ${FOCUS_RING} ${
-                    fieldErrors.minutes_per_session ? "border-red-500" : "border-slate-300"
+                  className={`min-h-11 w-24 rounded-sm border px-3 py-2 text-base ${FOCUS_RING} ${
+                    fieldErrors.minutes_per_session ? "border-danger" : "border-line-strong"
                   }`}
                 />
                 นาที
@@ -577,11 +582,11 @@ export default function Onboarding() {
           <div className="space-y-5">
             {editHeading(2)}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-slate-700">ตั้งค่าเร็ว:</span>
+              <span className="text-sm text-muted">ตั้งค่าเร็ว:</span>
               <button
                 type="button"
                 onClick={presetGym}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm transition-colors duration-150 hover:bg-slate-100 ${FOCUS_RING}`}
+                className={`inline-flex min-h-11 items-center gap-2 rounded-sm border border-line-strong bg-surface px-4 py-2 text-sm transition-colors duration-150 hover:bg-surface-2 ${FOCUS_RING}`}
               >
                 <Building2 className="h-4 w-4" aria-hidden="true" />
                 ยิม (เลือกทั้งหมด)
@@ -589,13 +594,13 @@ export default function Onboarding() {
               <button
                 type="button"
                 onClick={presetHome}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm transition-colors duration-150 hover:bg-slate-100 ${FOCUS_RING}`}
+                className={`inline-flex min-h-11 items-center gap-2 rounded-sm border border-line-strong bg-surface px-4 py-2 text-sm transition-colors duration-150 hover:bg-surface-2 ${FOCUS_RING}`}
               >
                 <House className="h-4 w-4" aria-hidden="true" />
                 ที่บ้าน (Bodyweight)
               </button>
             </div>
-            <p className="text-sm text-slate-600" aria-live="polite">
+            <p className="text-sm text-muted" aria-live="polite">
               เลือกแล้ว {selectedIds.size} จาก {equipment.length} ชิ้น
               {equipmentChanged && " · ยังไม่ได้บันทึก"}
             </p>
@@ -615,9 +620,9 @@ export default function Onboarding() {
                 <fieldset key={category} aria-labelledby={labelId}>
                   {/* หัวหมวด + ปุ่มติ๊ก/เอาออกทั้งหมวด (บางยิมไม่ได้มีครบทุกอย่าง) */}
                   <legend className="mb-2 flex w-full items-center justify-between gap-2">
-                    <span id={labelId} className="text-sm font-semibold text-slate-700">
+                    <span id={labelId} className="text-sm font-semibold text-muted">
                       {category}
-                      <span className="ml-1.5 font-normal text-slate-500">
+                      <span className="ml-1.5 font-normal text-subtle">
                         ({pickedCount}/{ids.length})
                       </span>
                     </span>
@@ -625,7 +630,7 @@ export default function Onboarding() {
                       type="button"
                       onClick={() => setGroup(ids, !allPicked)}
                       aria-label={`${allPicked ? "เอาออกทั้งหมด" : "เลือกทั้งหมด"}ในหมวด ${category}`}
-                      className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-indigo-700 transition-colors duration-150 hover:bg-indigo-50 ${FOCUS_RING}`}
+                      className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-sm px-3 text-sm font-medium text-brand transition-colors duration-150 hover:bg-surface-2 ${FOCUS_RING}`}
                     >
                       {allPicked ? (
                         <X className="h-4 w-4" aria-hidden="true" />
@@ -641,17 +646,17 @@ export default function Onboarding() {
                       return (
                         <label
                           key={item.equipment_id}
-                          className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 transition-colors duration-150 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-500 ${
+                          className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-sm border px-3 py-2 transition-colors duration-150 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand ${
                             checked
-                              ? "border-indigo-300 bg-indigo-50"
-                              : "border-slate-200 hover:bg-slate-50"
+                              ? "border-brand/60 bg-brand/10"
+                              : "border-line hover:bg-surface-2"
                           }`}
                         >
                           <input
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleEquipment(item.equipment_id)}
-                            className="h-5 w-5 accent-indigo-600 focus-visible:outline-none"
+                            className="h-5 w-5 accent-brand focus-visible:outline-none"
                           />
                           <span className="text-sm">{item.equipment_name}</span>
                         </label>
@@ -666,12 +671,12 @@ export default function Onboarding() {
             {fieldErrors.equipment ? (
               <FieldError id="equipment-error" message={fieldErrors.equipment} />
             ) : selectedIds.size === 0 ? (
-              <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+              <p className="rounded-sm border border-warn/40 bg-warn/10 p-3 text-sm text-warn">
                 ต้องเลือกอุปกรณ์อย่างน้อย 1 ชิ้น (ถ้าไม่มีอุปกรณ์ ให้เลือก Bodyweight)
               </p>
             ) : (
               eligibleCount !== null && (
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-muted">
                   อุปกรณ์ที่บันทึกไว้ล่าสุดเล่นได้ {eligibleCount} ท่า
                   {eligibleCount === 0 && " — ยังไม่มีท่าที่เล่นได้ ต้องเลือกอุปกรณ์อย่างน้อย 1 ชิ้น"}
                 </p>
@@ -685,13 +690,13 @@ export default function Onboarding() {
             ref={alertRef}
             role="alert"
             tabIndex={-1}
-            className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+            className="rounded-sm border border-danger/40 bg-danger-bg p-3 text-sm text-danger outline-none focus-visible:ring-2 focus-visible:ring-danger"
           >
             {saveError}
           </div>
         )}
 
-        <div className="flex gap-3 border-t border-slate-100 pt-5">
+        <div className="flex gap-3 border-t border-line pt-5">
           {!editMode && step > 0 && (
             <button
               type="button"
@@ -700,7 +705,7 @@ export default function Onboarding() {
                 goToStep(step - 1);
               }}
               disabled={saving}
-              className={`inline-flex min-h-12 items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-4 py-3 font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`}
+              className={`inline-flex min-h-12 items-center justify-center gap-1 rounded-sm border border-line-strong bg-surface px-4 py-3 font-semibold text-muted transition-colors duration-150 hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`}
             >
               <ChevronLeft className="h-5 w-5" aria-hidden="true" />
               ย้อนกลับ
@@ -710,7 +715,7 @@ export default function Onboarding() {
             type="button"
             onClick={isLastStep ? handleSave : handleNext}
             disabled={saving}
-            className={`inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`}
+            className={`inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-sm bg-brand px-4 py-3 font-semibold text-on-brand transition-colors duration-150 hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`}
           >
             {isLastStep ? (
               saving ? (
