@@ -70,10 +70,7 @@ const PRIMARY_BTN = `inline-flex min-h-12 items-center justify-center gap-2 roun
 const SECONDARY_BTN = `inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`;
 const SELECT_CLASS = `min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base disabled:opacity-60 ${FOCUS_RING}`;
 
-// ข้อความ error ที่ควรมีลิงก์ไปแก้ที่หน้าตั้งค่า
-const needsSettingsLink = (message) => /อุปกรณ์|profile/i.test(message);
-
-function ErrorBox({ error, boxRef }) {
+function ErrorBox({ error, boxRef, settingsLink }) {
   if (!error) return null;
   return (
     <div
@@ -85,7 +82,7 @@ function ErrorBox({ error, boxRef }) {
       <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       <div>
         <p>{error}</p>
-        {needsSettingsLink(error) && (
+        {settingsLink && (
           <Link to="/onboarding" className="mt-1 inline-block font-semibold underline underline-offset-2">
             ไปที่หน้าตั้งค่า
           </Link>
@@ -226,6 +223,8 @@ export default function NewProgram() {
   const [busy, setBusy] = useState(false); // กำลังสร้างร่างหรือบันทึก
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // error ที่ต้องไปแก้ที่หน้าตั้งค่า (preview ตอบ 422/404 เรื่อง profile, จำนวนวัน, อุปกรณ์)
+  const [errorNeedsSettings, setErrorNeedsSettings] = useState(false);
   const [nameError, setNameError] = useState("");
   const errorRef = useRef(null);
   const draftHeadingRef = useRef(null);
@@ -279,8 +278,9 @@ export default function NewProgram() {
     }));
   }, [draft]);
 
-  function showError(message) {
+  function showError(message, { settingsLink = false } = {}) {
     setError(message);
+    setErrorNeedsSettings(settingsLink);
     requestAnimationFrame(() => errorRef.current?.focus());
   }
 
@@ -301,7 +301,7 @@ export default function NewProgram() {
       if (err.status === 405 || (err.status === 404 && err.message === "Not Found")) {
         showError("ระบบสร้างโปรแกรมยังไม่พร้อม");
       } else {
-        showError(err.message);
+        showError(err.message, { settingsLink: err.status === 422 || err.status === 404 });
       }
     } finally {
       setBusy(false);
@@ -421,7 +421,7 @@ export default function NewProgram() {
           </p>
         </div>
 
-        <ErrorBox error={error} boxRef={errorRef} />
+        <ErrorBox error={error} boxRef={errorRef} settingsLink={errorNeedsSettings} />
 
         <div className="relative space-y-4" aria-busy={busy}>
           {busy && !saving && (
@@ -544,7 +544,7 @@ export default function NewProgram() {
         </section>
       )}
 
-      <ErrorBox error={error} boxRef={errorRef} />
+      <ErrorBox error={error} boxRef={errorRef} settingsLink={errorNeedsSettings} />
 
       <button type="button" onClick={handleGenerate} disabled={busy} className={`${PRIMARY_BTN} w-full`}>
         {busy ? (

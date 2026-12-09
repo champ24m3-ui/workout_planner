@@ -338,11 +338,10 @@ export default function Onboarding() {
   // คืนค่า { fieldId: ข้อความ } ของทุกช่อง เรียงตามลำดับขั้น
   function validate() {
     const errors = {};
-    if (!savedProfile) {
-      for (const field of PROFILE_FIELDS) {
-        if (toPayloadValue(field, form[field]) === null) {
-          errors[field] = `กรุณาเลือก${FIELD_LABELS[field]}`;
-        }
+    // ทุกช่องต้องมีค่าเสมอ รวมถึงโหมดแก้ไข (กันลบช่องนาทีจนว่างแล้วกดบันทึกได้)
+    for (const field of PROFILE_FIELDS) {
+      if (toPayloadValue(field, form[field]) === null) {
+        errors[field] = `กรุณาเลือก${FIELD_LABELS[field]}`;
       }
     }
     const minutes = form.minutes_per_session;
@@ -475,7 +474,7 @@ export default function Onboarding() {
         <SectionHeading index={index} />
       </div>
     );
-  const required = !savedProfile;
+  const required = true; // ทุกช่องบังคับ ทั้งตอนเริ่มใช้งานและตอนแก้ไข
 
   return (
     <div className="space-y-6">

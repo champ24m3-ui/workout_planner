@@ -1,4 +1,21 @@
 # Changelog
+## 2026-12-09 — Review fixes (person 2)
+
+Fixed three bugs found by a code review of `feat/onboarding`:
+`api/client.js` now shows the "เชื่อมต่อ backend ไม่ได้ … พอร์ต 8000" hint
+when the Vite proxy answers a 5xx without JSON (what it does while the backend
+is stopped), not only on a network error; Onboarding now requires every
+profile field in edit mode too, so clearing the minutes and saving shows an
+error instead of silently keeping the old value; NewProgram shows the "ไปที่
+หน้าตั้งค่า" link for every 422/404 from preview (such as "สไตล์นี้ต้องเล่น
+อย่างน้อย 3 วัน/สัปดาห์"), not only when the text mentions equipment or profile.
+Checks actually run: `npm run build` passed; the client was run in Node with
+faked responses: an empty 500 and a network error gave the port-8000 hint,
+while a JSON 503 and a 422 kept the backend's message. Not run against a
+stopped backend.
+Browser test (user-reported, 2026-12-09): the user clicked through the Step 6
+flow in a browser (Dashboard → Onboarding → Programs → style → draft → save →
+start workout) after these fixes and reported that everything passed.
 ## 2026-12-09 — Dashboard (person 2, Step 5)
 
 `/` loads the profile, `GET /programs` and `GET /sessions` separately, so one
