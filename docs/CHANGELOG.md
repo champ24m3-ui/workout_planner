@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-10 — Profile body stats, nickname, more levels/goals, weight history
+
+No schema change. `PATCH/GET /profile` add `gender`, `birth_date`,
+`height_cm` (existing `user_profiles` columns) and `name` (`users.name`,
+updated in the same transaction). New `fitness_level` values `Novice`/`Expert`
+and goals `Maintain weight` (3×8–12 RPE 7, 120 s) / `Lose fat and build
+muscle` (3×8–10 RPE 8, 150 s) — prescription numbers are Claude's defaults,
+for the owner to tune. Novice skips Very High Fatigue lifts like Beginner.
+`focus_area` falls back to `Focus: …` when goal + focus would exceed
+VARCHAR(50). New `backend/body.py`: `GET/POST /body-measurements` (insert-only
+history in `body_measurements`). Docs: BACKEND_SPEC.md 2026-12-10 update,
+FRONTEND_SHARED.md §5. 80 unit tests pass; disposable `verify_profile_mysql`
+passed 7/7; live check on the local demo DB passed and the demo data was
+restored afterwards (test weight row deleted).
+
 ## 2026-12-10 — Generator: focus muscles, stretch cooldown, lift records
 
 `POST /programs/generate/preview` accepts three optional onboarding answers

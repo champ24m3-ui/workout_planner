@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
 from backend.config import Settings
+from backend.body import router as body_router
 from backend.database import create_database_engine
 from backend.equipment import router as equipment_router
 from backend.generate_api import router as generate_router
@@ -41,6 +42,7 @@ def create_app() -> FastAPI:
 
     application = FastAPI(title="Smart Workout Planner", lifespan=lifespan)
     application.include_router(profile_router)
+    application.include_router(body_router)
     application.include_router(equipment_router)
     application.include_router(generate_router)
     application.include_router(programs_router)

@@ -2,6 +2,8 @@
 
 import unittest
 from contextlib import contextmanager
+from datetime import date
+from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
@@ -11,11 +13,14 @@ from backend.main import create_app
 
 
 BASE = {
-    "profile_id": 9, "user_id": 42, "fitness_level": "Beginner",
+    "profile_id": 9, "user_id": 42, "name": "Demo beginner", "fitness_level": "Beginner",
     "primary_goal": "Build muscle", "workout_location": "Home",
     "days_per_week": 3, "minutes_per_session": 60,
+    "gender": None, "birth_date": None, "height_cm": None,
 }
-CREATE = {key: value for key, value in BASE.items() if key not in ("profile_id", "user_id")}
+REQUIRED = ("fitness_level", "primary_goal", "workout_location", "days_per_week",
+            "minutes_per_session")
+CREATE = {key: BASE[key] for key in REQUIRED}
 
 
 @contextmanager
@@ -117,7 +122,10 @@ class ProfileTests(unittest.TestCase):
 
     def test_invalid_requests_never_access_database(self):
         invalid = [
-            {}, {"fitness_level": "Expert"}, {"primary_goal": "Unknown"},
+            {}, {"fitness_level": "Pro"}, {"primary_goal": "Unknown"},
+            {"gender": "Other"}, {"birth_date": "2006-1-2"}, {"birth_date": "2999-01-01"},
+            {"birth_date": 20060102}, {"height_cm": "170"}, {"height_cm": 10},
+            {"height_cm": True}, {"name": ""}, {"name": 5}, {"name": "x" * 101},
             {"workout_location": "Park"}, {"days_per_week": 0},
             {"days_per_week": 8}, {"days_per_week": True},
             {"days_per_week": "3"}, {"days_per_week": 2.5},
@@ -125,7 +133,7 @@ class ProfileTests(unittest.TestCase):
             {"minutes_per_session": 2147483648}, {"minutes_per_session": False},
             {"minutes_per_session": "60"}, {"minutes_per_session": 1.5},
             {"user_id": 999}, {"email": "other@example.com"},
-            {"stretch_recommendation": True}, {"height_cm": 170},
+            {"stretch_recommendation": True},
             {"primary_goal": "Build muscle", "unexpected": "value"},
             *[{name: None} for name in CREATE],
         ]
@@ -138,9 +146,11 @@ class ProfileTests(unittest.TestCase):
 
     def test_all_approved_values_and_numeric_boundaries(self):
         values = {
-            "fitness_level": ("Beginner", "Intermediate", "Advanced"),
-            "primary_goal": ("Build muscle", "Lose fat", "General fitness"),
-            "workout_location": ("Home", "Gym"),
+            "fitness_level": ("Beginner", "Novice", "Intermediate", "Advanced", "Expert"),
+            "primary_goal": ("Build muscle", "Lose fat", "General fitness",
+                             "Maintain weight", "Lose fat and build muscle"),
+            "workout_location": ("Home", "Gym"), "gender": ("Male", "Female"),
+            "name": ("P", "x" * 100),
             "days_per_week": (1, 7), "minutes_per_session": (1, 2147483647),
         }
         for field, choices in values.items():
@@ -152,6 +162,50 @@ class ProfileTests(unittest.TestCase):
                     response = client.patch("/profile", json={field: value})
                     self.assertEqual(response.status_code, 200)
                     self.assertEqual(response.json(), latest)
+
+    def test_body_stats_update_profile_and_nickname_updates_users(self):
+        latest = {**BASE, "name": "Ping", "gender": "Male", "birth_date": date(2006, 1, 2),
+                  "height_cm": Decimal("170.50")}
+        body = {"gender": "Male", "birth_date": "2006-01-02", "height_cm": 170.5, "name": "Ping"}
+        with client_with_database(
+            user_result(), profile_result(BASE), MagicMock(), MagicMock(), profile_result(latest)
+        ) as (client, engine, conn):
+            response = client.patch("/profile", json=body)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual((response.json()["name"], response.json()["birth_date"],
+                              response.json()["height_cm"]), ("Ping", "2006-01-02", "170.50"))
+            calls = conn.execute.call_args_list
+            self.assertEqual(str(calls[2].args[0]),
+                             "UPDATE user_profiles SET gender = :gender, birth_date = :birth_date, "
+                             "height_cm = :height_cm WHERE user_id = :user_id")
+            self.assertEqual(calls[2].args[1], {"user_id": 42, "gender": "Male",
+                                                "birth_date": date(2006, 1, 2), "height_cm": 170.5})
+            self.assertEqual(str(calls[3].args[0]),
+                             "UPDATE users SET name = :name WHERE user_id = :user_id")
+            self.assertEqual(calls[3].args[1], {"user_id": 42, "name": "Ping"})
+            self.assertEqual(engine.begin.return_value.__exit__.call_args.args, (None, None, None))
+
+    def test_nickname_only_touches_users(self):
+        with client_with_database(
+            user_result(), profile_result(BASE), MagicMock(), profile_result({**BASE, "name": "Ping"})
+        ) as (client, _, conn):
+            response = client.patch("/profile", json={"name": "Ping"})
+            self.assertEqual(response.json()["name"], "Ping")
+            self.assertIn("UPDATE users", str(conn.execute.call_args_list[2].args[0]))
+            self.assertEqual(conn.execute.call_count, 4)
+
+    def test_body_stats_can_join_profile_creation(self):
+        with client_with_database(
+            user_result(), profile_result(None), MagicMock(), profile_result(BASE)
+        ) as (client, _, conn):
+            response = client.patch("/profile", json={**CREATE, "gender": "Female"})
+            self.assertEqual(response.status_code, 200)
+            query, parameters = conn.execute.call_args_list[2].args
+            self.assertIn("gender) VALUES", str(query))
+            self.assertEqual(parameters["gender"], "Female")
+        with client_with_database(user_result(), profile_result(None)) as (client, _, __):
+            response = client.patch("/profile", json={"height_cm": 170})  # stats alone cannot create
+            self.assertEqual(len(response.json()["detail"]["missing_fields"]), 5)
 
     def test_database_failures_are_sanitized_and_transaction_exits_with_error(self):
         for stage in range(4):

@@ -100,6 +100,31 @@ values, demo identity, missing records, allowed SQL writes, transaction context
 exit on errors, and sanitized query/commit failures. They do not prove real
 MySQL persistence, rollback, or locking. See [manual checks](../backend/README.md#task-22--demo-profile-api).
 
+### 2026-12-10 update — body stats, nickname, more levels/goals, weight history
+
+Supersedes the profile rules above where they differ. No schema change.
+- `PATCH /profile` also accepts `gender` (`Male`/`Female`), `birth_date`
+  (`YYYY-MM-DD`, 1900-01-01..today), `height_cm` (JSON number 50–250) and
+  `name` (1–100 chars). The first three are `user_profiles` columns (same
+  allowlisted UPDATE/INSERT). `name` is `users.name`, updated by
+  `UPDATE users SET name = :name WHERE user_id = :user_id` in the same
+  transaction. Creation still requires only the original five fields; the new
+  fields may be sent with them but cannot create a profile alone.
+- `fitness_level` adds `Novice` and `Expert`; `primary_goal` adds
+  `Maintain weight` and `Lose fat and build muscle` (columns are VARCHAR(50)
+  without CHECK). The generator treats Novice like Beginner (no Very High
+  Fatigue lifts); the two new goals have their own sets/reps/RPE/rest.
+- Responses (GET and PATCH) add `name`, `gender`, `birth_date`, `height_cm`
+  (DECIMAL as a JSON string). `PROFILE_SELECT` joins `users` for `name`.
+- New `GET /body-measurements` (demo user's weigh-ins, newest first) and
+  `POST /body-measurements` `{"weight_kg": 20–400}` → 201 `{measurement_id,
+  measured_at, weight_kg}`. Insert-only history in the existing
+  `body_measurements` table; `measured_at` is the column default
+  (`CURRENT_TIMESTAMP`, the MySQL server's local time). One `engine.begin()`
+  transaction for INSERT + read-back.
+- `stretch_recommendation` stays read-only through this API (the generator
+  takes `stretch` per preview request instead).
+
 The sections labeled original or proposed below preserve the earlier planning
 baseline; the current updates supersede them for Tasks 2.1–2.3.
 

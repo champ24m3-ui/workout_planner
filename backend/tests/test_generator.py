@@ -156,6 +156,22 @@ class BuildDraftTests(unittest.TestCase):
         self.assertTrue(all(i["target_weight"] is None for i in program["exercises"][1:]))
         ProgramCreate.model_validate(as_request_json(program))
 
+    def test_new_levels_and_goals(self):
+        hard = [exercise(3, "Legs", sfr_category="Very High Fatigue"), exercise(4, "Legs")]
+        novice = draft({**PROFILE, "fitness_level": "Novice"}, hard, days=["legs"])
+        self.assertEqual([i["exercise_id"] for i in novice["program"]["exercises"]], [4])
+        expert = draft({**PROFILE, "fitness_level": "Expert"}, hard, days=["legs"])
+        self.assertEqual(len(expert["program"]["exercises"]), 2)
+        for goal in ("Maintain weight", "Lose fat and build muscle"):
+            ProgramCreate.model_validate(draft({**PROFILE, "primary_goal": goal})["program"])
+
+    def test_focus_area_fits_varchar_50(self):
+        long_goal = {**PROFILE, "primary_goal": "Lose fat and build muscle"}
+        area = build_draft(long_goal, CATALOG, "auto", None, random.Random(0),
+                           focus=["Shoulders", "Triceps", "Biceps"])["program"]["focus_area"]
+        self.assertEqual(area, "Focus: Shoulders/Triceps/Biceps")
+        self.assertLessEqual(len(area), 50)
+
     def test_clear_errors(self):
         with self.assertRaises(GeneratorError):
             draft(catalog=[])  # no equipment selected

@@ -1,28 +1,51 @@
 """Demo-only profile API against the existing schema; no user/schema creation."""
 
+import re
+from datetime import date
+from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 
 DEMO_EMAIL = "demo@gmail.com"
-PROFILE_FIELDS = (
+# A new profile row needs these five (the generator uses them).
+REQUIRED_FIELDS = (
     "fitness_level", "primary_goal", "workout_location",
     "days_per_week", "minutes_per_session",
 )
+# Optional body stats, also user_profiles columns. users.name is handled separately.
+PROFILE_FIELDS = (*REQUIRED_FIELDS, "gender", "birth_date", "height_cm")
 PROFILE_SELECT = text(
-    "SELECT profile_id, user_id, fitness_level, primary_goal, workout_location, "
-    "days_per_week, minutes_per_session FROM user_profiles WHERE user_id = :user_id"
+    "SELECT p.profile_id, p.user_id, u.name, p.fitness_level, p.primary_goal, "
+    "p.workout_location, p.days_per_week, p.minutes_per_session, "
+    "p.gender, p.birth_date, p.height_cm "
+    "FROM user_profiles p JOIN users u ON u.user_id = p.user_id WHERE p.user_id = :user_id"
 )
 
-FitnessLevel = Literal["Beginner", "Intermediate", "Advanced"]
-PrimaryGoal = Literal["Build muscle", "Lose fat", "General fitness"]
+
+def birth_date(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise ValueError("Use YYYY-MM-DD.")
+    result = date.fromisoformat(value)
+    if not date(1900, 1, 1) <= result <= date.today():
+        raise ValueError("Birth date must be between 1900-01-01 and today.")
+    return result
+
+
+FitnessLevel = Literal["Beginner", "Novice", "Intermediate", "Advanced", "Expert"]
+PrimaryGoal = Literal["Build muscle", "Lose fat", "General fitness",
+                      "Maintain weight", "Lose fat and build muscle"]
 WorkoutLocation = Literal["Home", "Gym"]
 WorkoutDays = Annotated[int, Field(strict=True, ge=1, le=7)]
 SessionMinutes = Annotated[int, Field(strict=True, gt=0, le=2147483647)]
+Gender = Literal["Male", "Female"]
+BirthDate = Annotated[date, BeforeValidator(birth_date)]
+HeightCm = Annotated[float, Field(strict=True, ge=50, le=250)]  # column is DECIMAL(5,2)
+Name = Annotated[str, Field(strict=True, min_length=1, max_length=100)]  # users.name VARCHAR(100)
 
 
 class ProfilePatch(BaseModel):
@@ -33,6 +56,10 @@ class ProfilePatch(BaseModel):
     workout_location: WorkoutLocation | None = None
     days_per_week: WorkoutDays | None = None
     minutes_per_session: SessionMinutes | None = None
+    gender: Gender | None = None
+    birth_date: BirthDate | None = None
+    height_cm: HeightCm | None = None
+    name: Name | None = None
 
     @model_validator(mode="after")
     def require_nonempty_values(self):
@@ -46,12 +73,16 @@ class ProfilePatch(BaseModel):
 class ProfileResponse(BaseModel):
     profile_id: int
     user_id: int
+    name: str  # from users
     # Read existing SQL values faithfully, including legacy text and NULLs.
     fitness_level: str | None
     primary_goal: str | None
     workout_location: str | None
     days_per_week: int | None
     minutes_per_session: int | None
+    gender: str | None
+    birth_date: date | None
+    height_cm: Decimal | None  # JSON string, like other DECIMAL columns
 
 
 router = APIRouter(prefix="/profile", tags=["Demo profile"])
@@ -99,9 +130,9 @@ def patch_profile(payload: ProfilePatch, request: Request):
             user_id = demo_user_id(connection, lock=True)
             existing = read_profile(connection, user_id)
             fields = [name for name in PROFILE_FIELDS if name in changes]
-            parameters = {"user_id": user_id, **changes}
+            parameters = {"user_id": user_id, **{name: changes[name] for name in fields}}
             if existing is None:
-                missing = [name for name in PROFILE_FIELDS if name not in changes]
+                missing = [name for name in REQUIRED_FIELDS if name not in changes]
                 if missing:
                     raise HTTPException(
                         status_code=422,
@@ -113,13 +144,20 @@ def patch_profile(payload: ProfilePatch, request: Request):
                 columns = ", ".join(["user_id", *fields])
                 values = ", ".join(":" + name for name in ["user_id", *fields])
                 statement = text(f"INSERT INTO user_profiles ({columns}) VALUES ({values})")
-            else:
+            elif fields:
                 # Column names come only from the fixed allowlist, never input.
                 assignments = ", ".join(f"{name} = :{name}" for name in fields)
                 statement = text(
                     f"UPDATE user_profiles SET {assignments} WHERE user_id = :user_id"
                 )
-            connection.execute(statement, parameters)
+            else:
+                statement = None  # only the name changed
+            if statement is not None:
+                connection.execute(statement, parameters)
+            if "name" in changes:
+                # The nickname lives in users, not user_profiles; same transaction.
+                connection.execute(text("UPDATE users SET name = :name WHERE user_id = :user_id"),
+                                   {"user_id": user_id, "name": changes["name"]})
             latest = read_profile(connection, user_id)
             response = ProfileResponse.model_validate(dict(latest))
         return response

@@ -160,11 +160,27 @@ Vite จะ proxy ไปที่ `http://127.0.0.1:8000/profile` (ตัด `/a
 | PATCH | `/profile` | ส่งเฉพาะ field ที่แก้ ถ้ายังไม่มี profile ต้องส่งครบ 5 field |
 
 Field และค่าที่รับ (ต้องสะกดตรงทุกตัวอักษร):
-- `fitness_level`: `"Beginner"` · `"Intermediate"` · `"Advanced"`
-- `primary_goal`: `"Build muscle"` · `"Lose fat"` · `"General fitness"`
+- `fitness_level`: `"Beginner"` · `"Novice"` · `"Intermediate"` · `"Advanced"` · `"Expert"`
+- `primary_goal`: `"Build muscle"` · `"Lose fat"` · `"General fitness"` · `"Maintain weight"` · `"Lose fat and build muscle"`
 - `workout_location`: `"Home"` · `"Gym"`
 - `days_per_week`: integer 1–7
 - `minutes_per_session`: integer > 0
+
+**เพิ่ม 2026-12-10 (ไม่บังคับ ส่งพร้อม 5 field ตอนสร้าง หรือส่งทีหลังก็ได้):**
+- `name`: ชื่อเล่น string 1–100 ตัวอักษร (เก็บใน `users.name`)
+- `gender`: `"Male"` · `"Female"`
+- `birth_date`: `"YYYY-MM-DD"` เช่น หน้าเลือกปีเกิดส่ง `"2006-01-01"`
+- `height_cm`: **JSON number** 50–250 เช่น `170` หรือ `170.5` (ถ้าผู้ใช้เลือก ft ให้แปลงเป็น cm ก่อนส่ง)
+- response ของ GET/PATCH มี 4 field นี้เพิ่ม — `height_cm` กลับมาเป็น **string** เช่น `"170.50"`
+- 5 field เดิมยังจำเป็นตอนสร้าง profile ครั้งแรก — ส่งแค่ field ใหม่อย่างเดียวตอนยังไม่มี profile → 422
+
+### Body weight (ใหม่ 2026-12-10)
+| Method | Path | Body / หมายเหตุ |
+| --- | --- | --- |
+| POST | `/body-measurements` | `{"weight_kg": 66.6}` (JSON number 20–400, ถ้าเลือก lbs ให้แปลงเป็น kg) → 201 `{measurement_id, measured_at, weight_kg}` |
+| GET | `/body-measurements` | ประวัติน้ำหนักทั้งหมด ใหม่สุดก่อน (ใช้ทำกราฟใน Dashboard ได้) |
+
+บันทึกน้ำหนักได้หลายครั้ง ทุกครั้งเป็นแถวใหม่ ไม่ทับของเดิม · `weight_kg` ใน response เป็น string
 
 ### Equipment & Exercises
 | Method | Path | หมายเหตุ |
@@ -378,7 +394,7 @@ Swagger `POST /programs` (ตัวอย่าง body อยู่ในไฟ
 
 ### ยังไม่ทำใน demo
 สลับท่าทีละท่าในร่าง, แก้โปรแกรมหลังบันทึก, สไตล์แยกวันละส่วน (อก/หลัง/ขา/ไหล่+แขน),
-เพศ/ปีเกิด/ส่วนสูง/น้ำหนัก/body fat/น้ำหนักเป้าหมาย (ยังไม่มี API — **อย่าทำหน้าถาม** จนกว่าคนที่ 1 จะแจ้ง)
+body type/body fat, น้ำหนักเป้าหมาย/pace/แคลอรี่ (ต้องแก้ schema — **อย่าทำหน้าถาม**)
 
 ## 8. Git workflow (สำหรับคนที่เพิ่งเคยทำทีม)
 

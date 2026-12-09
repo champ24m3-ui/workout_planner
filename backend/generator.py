@@ -93,7 +93,13 @@ PRESCRIPTIONS = {
     "Build muscle": (3, 6, 8, 9, 180),
     "Lose fat": (3, 10, 12, 7, 120),
     "General fitness": (3, 12, 15, 7, 90),
+    # Defaults chosen by Claude on 2026-12-10; the team owner may tune these numbers.
+    "Maintain weight": (3, 8, 12, 7, 120),
+    "Lose fat and build muscle": (3, 8, 10, 8, 150),
 }
+
+# Levels still learning technique: no Very High Fatigue lifts.
+CAUTIOUS_LEVELS = ("Beginner", "Novice")
 
 MINUTES_PER_EXERCISE = 12
 MIN_EXERCISES, MAX_EXERCISES = 3, 8
@@ -109,7 +115,7 @@ def usable(exercise, fitness_level):
         return False
     if exercise.get("optimal_rep_max") is not None and exercise["optimal_rep_max"] <= 1:
         return False
-    if fitness_level == "Beginner" and exercise.get("sfr_category") == "Very High Fatigue":
+    if fitness_level in CAUTIOUS_LEVELS and exercise.get("sfr_category") == "Very High Fatigue":
         return False
     return True
 
@@ -164,6 +170,14 @@ def working_weight(record, reps, rpe):
     one_rep_max = record["weight_kg"] * (1 + record["reps"] / 30)
     load = one_rep_max / (1 + (reps + 10 - rpe) / 30)
     return min(int(load * 2) / 2, 999.5)  # program_exercises.target_weight is DECIMAL(5,2)
+
+
+def focus_area(goal, focus):
+    """programs.focus_area is VARCHAR(50). Goal + focus, or focus alone if that is too long."""
+    if not focus:
+        return goal
+    text = f"{goal} +{'/'.join(focus)}"
+    return text if len(text) <= 50 else f"Focus: {'/'.join(focus)}"
 
 
 def build_draft(profile, exercises, split="auto", custom_days=None, rng=None,
@@ -228,8 +242,7 @@ def build_draft(profile, exercises, split="auto", custom_days=None, rng=None,
         "program": {
             "program_name": f"{pattern} {len(days)} วัน/สัปดาห์",
             "program_type": pattern,
-            # programs.focus_area is VARCHAR(50): goal + at most 3 focus groups fits.
-            "focus_area": profile["primary_goal"] + (f" +{'/'.join(focus)}" if focus else ""),
+            "focus_area": focus_area(profile["primary_goal"], focus),
             "exercises": items,
         },
     }
