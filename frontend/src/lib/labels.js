@@ -24,3 +24,15 @@ export const FOCUS_LABELS = {
 };
 
 export const focusLabel = (value) => (value ? FOCUS_LABELS[value] ?? value : null);
+
+// fitness_level และ workout_location ของ profile
+export const LEVEL_LABELS = {
+  Beginner: "มือใหม่",
+  Intermediate: "ระดับกลาง",
+  Advanced: "ขั้นสูง",
+};
+
+export const LOCATION_LABELS = {
+  Home: "ที่บ้าน",
+  Gym: "ที่ยิม",
+};

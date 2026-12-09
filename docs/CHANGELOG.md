@@ -1,4 +1,23 @@
 # Changelog
+## 2026-12-09 — Dashboard (person 2, Step 5)
+
+`/` loads the profile, `GET /programs` and `GET /sessions` separately, so one
+failing part shows its own error and the rest still appear. No profile (404)
+→ a "เริ่มต้นใช้งาน" card linking to `/onboarding`. Otherwise it shows the
+current program (the first `ACTIVE` one in the newest-first list) with its
+days and a "ดูตารางฝึก" link, or a "สร้างโปรแกรมใหม่" button when there is
+none; the latest workout (first `GET /sessions` item, date in Thai) with a link
+to `/history/<id>`, or a hint when there is none; and a profile summary
+(level, goal, days/week, minutes, location) with an edit link. `GET /sessions`
+is called through `api()` in the page, because `api/sessions.js` belongs to
+person 3. Added the level and location Thai labels to `src/lib/labels.js`.
+Checks actually run: `npm run build` passed; the dev server served the page;
+through the proxy profile, programs and sessions each returned 200; with two
+active programs on this machine (ids 1 and 2) the newest, id 2, is the one
+picked; sessions is empty here, so the "no workout yet" text is what shows.
+Program 2 was created by the user clicking "ใช้ตารางนี้" on `/programs/new` in a
+browser (user-reported), so that save path works from the page itself.
+Not yet checked: this Dashboard in a browser, and the no-profile card.
 ## 2026-12-09 — Program View page (person 2, Step 4)
 
 `/programs/:programId` loads `GET /programs/{id}` and `GET /exercises`, groups
