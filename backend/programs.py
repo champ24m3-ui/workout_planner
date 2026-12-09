@@ -14,7 +14,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, WithJsonSche
 from sqlalchemy import bindparam, text
 from sqlalchemy.exc import SQLAlchemyError
 
-from backend.profile import database_unavailable, demo_user_id
+from backend.profile import current_user_id, database_unavailable
 
 
 class ExactJSONRoute(APIRoute):
@@ -187,7 +187,7 @@ def read_program(connection, user_id: int, program_id: int) -> ProgramDetail | N
 def get_programs(request: Request):
     try:
         with request.app.state.database_engine.connect() as connection:
-            user_id = demo_user_id(connection)
+            user_id = current_user_id(request, connection)
             return [ProgramHeader.model_validate(dict(row)) for row in connection.execute(text(
                 "SELECT " + HEADER_SELECT + " FROM programs p WHERE p.user_id=:user_id "
                 "ORDER BY p.program_id DESC"
@@ -200,7 +200,7 @@ def get_programs(request: Request):
 def get_program(program_id: Annotated[int, BeforeValidator(path_integer), Path(gt=0, le=2147483647)], request: Request):
     try:
         with request.app.state.database_engine.connect() as connection:
-            result = read_program(connection, demo_user_id(connection), program_id)
+            result = read_program(connection, current_user_id(request, connection), program_id)
             if result is None:
                 raise HTTPException(404, "Program not found.")
             return result
@@ -213,7 +213,7 @@ def create_program(payload: ProgramCreate, request: Request):
     requested_ids = sorted({item.exercise_id for item in payload.exercises})
     try:
         with request.app.state.database_engine.begin() as connection:
-            user_id = demo_user_id(connection, lock=True)
+            user_id = current_user_id(request, connection, lock=True)
             rows = list(connection.execute(text(
                 "SELECT exercise_id, equipment_id, created_by_user_id FROM exercises "
                 "WHERE exercise_id IN :ids ORDER BY exercise_id FOR UPDATE"

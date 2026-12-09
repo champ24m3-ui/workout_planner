@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.generator import GeneratorError, build_draft
-from backend.profile import database_unavailable, demo_user_id
+from backend.profile import current_user_id, database_unavailable
 
 
 DayType = Literal["full_body", "upper", "lower", "push", "pull", "legs"]
@@ -71,7 +71,7 @@ def generate_preview(request: Request, payload: GenerateRequest | None = None):
     try:
         # connect(), not begin(): read-only, so no transaction or locks are needed.
         with request.app.state.database_engine.connect() as connection:
-            user_id = demo_user_id(connection)  # SELECT user_id FROM users WHERE email=...
+            user_id = current_user_id(request, connection)  # token -> user_id, checked in users
             profile = connection.execute(PROFILE_SQL, {"user_id": user_id}).mappings().one_or_none()
             if profile is None:
                 raise HTTPException(404, "Profile not found.")

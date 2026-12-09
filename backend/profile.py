@@ -1,4 +1,4 @@
-"""Demo-only profile API against the existing schema; no user/schema creation."""
+"""Profile API for the logged-in user against the existing schema; no schema creation."""
 
 import re
 from datetime import date
@@ -10,8 +10,9 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_valida
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.auth import read_token
 
-DEMO_EMAIL = "demo@gmail.com"
+
 # A new profile row needs these five (the generator uses them).
 REQUIRED_FIELDS = (
     "fitness_level", "primary_goal", "workout_location",
@@ -85,16 +86,26 @@ class ProfileResponse(BaseModel):
     height_cm: Decimal | None  # JSON string, like other DECIMAL columns
 
 
-router = APIRouter(prefix="/profile", tags=["Demo profile"])
+router = APIRouter(prefix="/profile", tags=["Profile"])
 
 
-def demo_user_id(connection, *, lock=False):
-    query = "SELECT user_id FROM users WHERE email = :email"
+def not_logged_in():
+    return HTTPException(status_code=401, detail="Please log in.",
+                         headers={"WWW-Authenticate": "Bearer"})
+
+
+def current_user_id(request, connection, *, lock=False):
+    """The logged-in user: user_id from the signed token, confirmed to still exist in users.
+    lock=True adds FOR UPDATE so writes for one user run one at a time."""
+    header = request.headers.get("Authorization", "")
+    user_id = read_token(header.removeprefix("Bearer ")) if header.startswith("Bearer ") else None
+    if user_id is None:
+        raise not_logged_in()  # before any SQL
+    query = "SELECT user_id FROM users WHERE user_id = :user_id"
     if lock:
         query += " FOR UPDATE"
-    user_id = connection.execute(text(query), {"email": DEMO_EMAIL}).scalar_one_or_none()
-    if user_id is None:
-        raise HTTPException(status_code=404, detail="Demo user not found.")
+    if connection.execute(text(query), {"user_id": user_id}).scalar_one_or_none() is None:
+        raise not_logged_in()  # account removed after the token was issued
     return user_id
 
 
@@ -110,7 +121,7 @@ def database_unavailable():
 def get_profile(request: Request):
     try:
         with request.app.state.database_engine.connect() as connection:
-            user_id = demo_user_id(connection)
+            user_id = current_user_id(request, connection)
             profile = read_profile(connection, user_id)
             if profile is None:
                 raise HTTPException(status_code=404, detail="Profile not found.")
@@ -123,11 +134,11 @@ def get_profile(request: Request):
 def patch_profile(payload: ProfilePatch, request: Request):
     changes = payload.model_dump(exclude_unset=True)
     try:
-        # Lock the existing demo user to serialize updates and first creation.
+        # Lock the logged-in user's row to serialize updates and first creation.
         # begin() commits on success and rolls back on any exception, including
         # validation/readback or commit failures. No other user's rows are used.
         with request.app.state.database_engine.begin() as connection:
-            user_id = demo_user_id(connection, lock=True)
+            user_id = current_user_id(request, connection, lock=True)
             existing = read_profile(connection, user_id)
             fields = [name for name in PROFILE_FIELDS if name in changes]
             parameters = {"user_id": user_id, **{name: changes[name] for name in fields}}

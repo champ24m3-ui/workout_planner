@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import event, text
 from sqlalchemy.exc import OperationalError
 
+from backend.auth import make_token
 from backend.config import Settings
 from backend.database import create_database_engine
 from backend.main import create_app
@@ -152,9 +153,9 @@ class ProgramMySQLTests(unittest.TestCase):
         with self.engine.begin() as connection:
             connection.execute(text("DELETE FROM users WHERE user_id=42"))
         before = self.counts()
-        self.assertEqual(self.client.post("/programs", json=PAYLOAD).status_code, 404)
-        self.assertEqual(self.client.get("/programs").status_code, 404)
-        self.assertEqual(self.client.get("/programs/501").status_code, 404)
+        self.assertEqual(self.client.post("/programs", json=PAYLOAD).status_code, 401)
+        self.assertEqual(self.client.get("/programs").status_code, 401)
+        self.assertEqual(self.client.get("/programs/501").status_code, 401)
         self.assertEqual(before, self.counts())
 
     def test_rollback_after_real_header_and_prescription_inserts(self):
@@ -277,6 +278,7 @@ def main():
         with patch("backend.main.create_database_engine", return_value=fixture_engine):
             with TestClient(create_app()) as client:
                 ProgramMySQLTests.client = client
+                client.headers["Authorization"] = f"Bearer {make_token(42)}"  # fixture user 42
                 suite = unittest.defaultTestLoader.loadTestsFromTestCase(ProgramMySQLTests)
                 result = unittest.TextTestRunner(stream=io.StringIO(), verbosity=2).run(suite)
         report.update(tests_run=result.testsRun, test_checks_passed=result.wasSuccessful(),

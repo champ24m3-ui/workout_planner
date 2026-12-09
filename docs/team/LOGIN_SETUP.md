@@ -42,6 +42,12 @@
 | `No module named backend` | ไม่ได้รันจากโฟลเดอร์ `workout_planner` |
 | `Table ... users doesn't exist` | ยังไม่เคยสร้าง database → ดู TEAM_SETUP.md (**อย่ารัน baseline SQL ซ้ำถ้ามีข้อมูลอยู่แล้ว** เพราะมันขึ้นต้นด้วย `DROP DATABASE`) |
 
-## หลังจากนี้ (กำลังทำ — คนที่ 1 จะแจ้งในกลุ่มเมื่อ push)
-backend จะต้องมี token จากการ login ทุก request (ไม่มี → 401)
-รายละเอียดสำหรับ frontend (หน้า Login, แนบ token, redirect) จะอยู่ใน `FRONTEND_SHARED.md`
+## ใช้งานหลังเพิ่มผู้ใช้ (backend รองรับแล้ว 2026-12-10)
+- ทุก API ยกเว้น `/health` และ `/auth/login` ต้องแนบ token ไม่งั้นได้ **401**
+- **Swagger** (`/docs`): `POST /auth/login` ด้วย username/password → copy `token` →
+  กดปุ่ม **Authorize** มุมขวาบน → วาง token → ใช้ endpoint อื่นได้ตามปกติ
+- login ครั้งแรก `GET /profile` จะได้ **404** (ยังไม่มี profile) → แอปพาไปหน้าเลือกเงื่อนไข
+  ข้อมูลของ `ajgas` กับ `ping` แยกกันทั้งหมด
+- รายละเอียดสำหรับ frontend (หน้า Login, แนบ token, redirect): `FRONTEND_SHARED.md` ข้อ 5.0
+- (ไม่บังคับ) ใส่ `AUTH_SECRET=<ข้อความสุ่มยาว ๆ>` ใน `backend/.env` แล้ว login จะไม่หลุดเมื่อ restart backend
+  ถ้าไม่ใส่ ทุกครั้งที่ backend restart (รวม `--reload` ตอนแก้โค้ด) ต้อง login ใหม่

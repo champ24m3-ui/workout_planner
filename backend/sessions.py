@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from sqlalchemy import bindparam, text
 from sqlalchemy.exc import SQLAlchemyError
 
-from backend.profile import database_unavailable, demo_user_id
+from backend.profile import current_user_id, database_unavailable
 from backend.session_models import (
     ResourceID, SessionCreate, SessionDetail, SessionHeader, SessionJSONRoute,
     SessionPatch, SetBatch, SetPatch, SetResponse, set_key, validate_times,
@@ -135,7 +135,7 @@ def update_fields(connection, table, columns, changes, scope, parameters):
 def get_sessions(request: Request):
     try:
         with request.app.state.database_engine.connect() as connection:
-            user_id = demo_user_id(connection)
+            user_id = current_user_id(request, connection)
             return [SessionHeader.model_validate(dict(row)) for row in connection.execute(text(
                 "SELECT " + HEADER_SELECT + " FROM workout_sessions s WHERE s.user_id=:user_id "
                 "ORDER BY s.session_date DESC, s.session_id DESC"
@@ -148,7 +148,7 @@ def get_sessions(request: Request):
 def get_session(session_id: ResourceID, request: Request):
     try:
         with request.app.state.database_engine.connect() as connection:
-            result = read_session(connection, demo_user_id(connection), session_id)
+            result = read_session(connection, current_user_id(request, connection), session_id)
             if result is None:
                 raise HTTPException(404, "Session not found.")
             return result
@@ -160,7 +160,7 @@ def get_session(session_id: ResourceID, request: Request):
 def create_session(payload: SessionCreate, request: Request):
     try:
         with request.app.state.database_engine.begin() as connection:
-            user_id = demo_user_id(connection, lock=True)
+            user_id = current_user_id(request, connection, lock=True)
             check_program(connection, user_id, payload.program_id)
             check_references(connection, user_id, payload.program_id,
                              [item.model_dump() for item in payload.sets])
@@ -182,7 +182,7 @@ def create_session(payload: SessionCreate, request: Request):
 def append_sets(session_id: ResourceID, payload: SetBatch, request: Request):
     try:
         with request.app.state.database_engine.begin() as connection:
-            user_id = demo_user_id(connection, lock=True)
+            user_id = current_user_id(request, connection, lock=True)
             header = lock_session(connection, user_id, session_id)
             existing = current_sets(connection, session_id)
             items = [item.model_dump() for item in payload.sets]
@@ -201,7 +201,7 @@ def patch_session(session_id: ResourceID, payload: SessionPatch, request: Reques
     changes = payload.model_dump(exclude_unset=True)
     try:
         with request.app.state.database_engine.begin() as connection:
-            user_id = demo_user_id(connection, lock=True)
+            user_id = current_user_id(request, connection, lock=True)
             header = lock_session(connection, user_id, session_id)
             merged = {**header, **changes}
             try:
@@ -225,7 +225,7 @@ def patch_set(session_id: ResourceID, set_log_id: ResourceID, payload: SetPatch,
     changes = payload.model_dump(exclude_unset=True)
     try:
         with request.app.state.database_engine.begin() as connection:
-            user_id = demo_user_id(connection, lock=True)
+            user_id = current_user_id(request, connection, lock=True)
             header = lock_session(connection, user_id, session_id)
             existing = current_sets(connection, session_id)
             old = next((item for item in existing if item["set_log_id"] == set_log_id), None)
@@ -253,7 +253,7 @@ def patch_set(session_id: ResourceID, set_log_id: ResourceID, payload: SetPatch,
 def delete_set(session_id: ResourceID, set_log_id: ResourceID, request: Request):
     try:
         with request.app.state.database_engine.begin() as connection:
-            user_id = demo_user_id(connection, lock=True)
+            user_id = current_user_id(request, connection, lock=True)
             lock_session(connection, user_id, session_id)
             if not any(item["set_log_id"] == set_log_id for item in current_sets(connection, session_id)):
                 raise HTTPException(404, "Set log not found.")
@@ -269,7 +269,7 @@ def delete_set(session_id: ResourceID, set_log_id: ResourceID, request: Request)
 def delete_session(session_id: ResourceID, request: Request, confirm: Literal["true"] = Query(...)):
     try:
         with request.app.state.database_engine.begin() as connection:
-            user_id = demo_user_id(connection, lock=True)
+            user_id = current_user_id(request, connection, lock=True)
             lock_session(connection, user_id, session_id)
             connection.execute(text(
                 "DELETE FROM workout_sessions WHERE user_id=:user_id AND session_id=:session_id"

@@ -125,6 +125,29 @@ Supersedes the profile rules above where they differ. No schema change.
 - `stretch_recommendation` stays read-only through this API (the generator
   takes `stretch` per preview request instead).
 
+### 2026-12-10 update — demo login (supersedes "Identity" above)
+
+No schema change. Two accounts (`ajgas`, `ping`) are added by
+`python -m backend.seed_users` (INSERT/upsert into `users` only; username in
+`users.email`, PBKDF2-SHA256 salted hash in `users.password_hash`).
+- `POST /auth/login` `{username, password}` → 200 `{token, user_id, username,
+  name}`; wrong password and unknown user both → 401
+  `"Invalid username or password."`. Read-only (`SELECT ... WHERE email = :username`).
+- `GET /auth/me` → `{user_id, username, name}` of the token's user.
+- Every other route except `/health`, `/health/db` and `/docs` requires
+  `Authorization: Bearer <token>`. `current_user_id(request, connection, lock=)`
+  in `profile.py` replaces `demo_user_id`: it rejects a missing/invalid/expired
+  token with 401 `"Please log in."` **before any SQL**, then runs
+  `SELECT user_id FROM users WHERE user_id = :user_id` (+ `FOR UPDATE` for
+  writes, as before). A token for a deleted user is also 401 (was 404
+  "Demo user not found."). All existing `WHERE user_id = :user_id` scoping is
+  unchanged, so each account sees only its own rows.
+- Token = `<user_id>.<expires>.<HMAC-SHA256 signature>`, 12 h, stateless
+  (`backend/auth.py`). Secret from optional `AUTH_SECRET` (env or `backend/.env`),
+  else random per process (restart = log in again).
+- Unit tests (89) and all four disposable MySQL verify runners pass
+  (profile 7, equipment 10, program 11, session 18).
+
 The sections labeled original or proposed below preserve the earlier planning
 baseline; the current updates supersede them for Tasks 2.1–2.3.
 

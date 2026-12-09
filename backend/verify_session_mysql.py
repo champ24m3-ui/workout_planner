@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import event, text
 from sqlalchemy.exc import OperationalError
 
+from backend.auth import make_token
 from backend.config import Settings
 from backend.database import create_database_engine
 from backend.main import create_app
@@ -381,7 +382,7 @@ class SessionMySQLTests(unittest.TestCase):
             ("post", "/sessions", PAYLOAD), ("patch", "/sessions/902", {"end_time": None}),
             ("delete", "/sessions/901?confirm=true", None)):
             response = getattr(self.client, method)(path, **({"json": payload} if payload else {}))
-            self.assertEqual(response.status_code, 404, response.text)
+            self.assertEqual(response.status_code, 401, response.text)
         self.assertEqual(before, self.snapshot())
 
 
@@ -423,6 +424,7 @@ def main():
         with patch("backend.main.create_database_engine", return_value=fixture_engine):
             with TestClient(create_app()) as client:
                 SessionMySQLTests.client = client
+                client.headers["Authorization"] = f"Bearer {make_token(42)}"  # fixture user 42
                 result = unittest.TextTestRunner(stream=io.StringIO(), verbosity=2).run(
                     unittest.defaultTestLoader.loadTestsFromTestCase(SessionMySQLTests))
         report.update(tests_run=result.testsRun, test_checks_passed=result.wasSuccessful(),

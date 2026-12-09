@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-10 — Demo login with two accounts
+
+No schema change. `backend/seed_users.py` upserts `ajgas` and `ping` into
+`users` (username in `email`, PBKDF2 hash in `password_hash`; team steps in
+docs/team/LOGIN_SETUP.md). New `backend/auth.py` (hashing + signed 12 h
+tokens, stdlib only) and `backend/auth_api.py` (`POST /auth/login`,
+`GET /auth/me`). `demo_user_id` → `current_user_id(request, connection)`
+everywhere: no/invalid token → 401 before any SQL; the user is then confirmed
+by `SELECT ... WHERE user_id = :user_id` (FOR UPDATE on writes). Swagger shows
+an Authorize button. Tests: 89 unit tests pass (new test_auth.py); the four
+disposable MySQL verify runners pass after giving them a fixture token and
+expecting 401 instead of 404 for a deleted user. Live check on the local DB:
+both accounts log in, first visit `GET /profile` → 404, a profile created for
+ajgas is not visible to ping; the test profile was deleted afterwards.
+Frontend steps: FRONTEND_SHARED.md §5.0.
+
 ## 2026-12-10 — Profile body stats, nickname, more levels/goals, weight history
 
 No schema change. `PATCH/GET /profile` add `gender`, `birth_date`,

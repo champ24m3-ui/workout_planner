@@ -10,7 +10,7 @@
 ## Step 0 — ระหว่างรอคนที่ 2 push โครง frontend (~1 ชม.แรก)
 
 1. Setup backend + Node.js ตาม FRONTEND_SHARED ข้อ 3.1–3.2
-2. เปิด Swagger http://127.0.0.1:8000/docs ลองยิง Session API ด้วยมือให้เข้าใจ:
+2. เปิด Swagger http://127.0.0.1:8000/docs (login + กด Authorize ก่อน ดู `LOGIN_SETUP.md`) ลองยิง Session API ด้วยมือให้เข้าใจ:
    - สร้างโปรแกรมทดสอบ (ดูตัวอย่าง body ในไฟล์ [คนที่ 2](PERSON2_ONBOARDING_PROGRAM.md#step-3--หน้า-programs-programs))
    - `POST /sessions` ด้วย `{"session_date": "2026-12-08", "program_id": <id>, "start_time": "2026-12-08T18:00:00"}`
    - `POST /sessions/{id}/sets` ด้วย
@@ -122,7 +122,8 @@ export const deleteSession = (id) => api(`/sessions/${id}?confirm=true`, { metho
 4. เริ่มฝึกวันที่ 1 → บันทึก set สด 1–2 set
 5. ดูประวัติ + ข้อมูลย้อนหลังที่เตรียมไว้
 6. แผนต่อไป: AI generation (Gemini), Statistics (1RM/Volume), Auto-regulation ด้วย RPE/RIR,
-   Login, Deploy
+   สมัครสมาชิก, Deploy
+   (demo มี login 2 บัญชีแล้ว: โชว์สลับ `ajgas` ↔ `ping` ว่าข้อมูลแยกกันตาม `user_id`)
 - เตรียม **แผนสำรอง**: screenshot/วิดีโอสั้นของ flow ทั้งหมด เผื่อเครื่องหรือ MySQL มีปัญหา
 - สไลด์ (เครื่องมืออะไรก็ได้): ปัญหา → solution → architecture
   (React → FastAPI → MySQL, 11 ตาราง, 301 ท่า, 22 อุปกรณ์) → demo → แผนต่อไป

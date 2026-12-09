@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from backend.profile import database_unavailable, demo_user_id
+from backend.profile import current_user_id, database_unavailable
 
 
 class MeasurementCreate(BaseModel):
@@ -47,7 +47,7 @@ router = APIRouter(prefix="/body-measurements", tags=["Body measurements"])
 def list_measurements(request: Request):
     try:
         with request.app.state.database_engine.connect() as connection:
-            user_id = demo_user_id(connection)
+            user_id = current_user_id(request, connection)
             return [dict(row) for row in connection.execute(LIST_SQL, {"user_id": user_id}).mappings()]
     except SQLAlchemyError:
         raise database_unavailable() from None
@@ -58,7 +58,7 @@ def add_measurement(payload: MeasurementCreate, request: Request):
     try:
         # begin(): INSERT and read-back commit together or roll back together.
         with request.app.state.database_engine.begin() as connection:
-            user_id = demo_user_id(connection)
+            user_id = current_user_id(request, connection)
             result = connection.execute(INSERT_SQL, {"user_id": user_id, "weight_kg": payload.weight_kg})
             row = connection.execute(READ_SQL, {"measurement_id": result.lastrowid}).mappings().one()
             return dict(row)

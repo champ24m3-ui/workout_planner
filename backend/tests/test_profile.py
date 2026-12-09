@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
+from backend.auth import make_token
 from backend.main import create_app
 
 
@@ -24,7 +25,7 @@ CREATE = {key: BASE[key] for key in REQUIRED}
 
 
 @contextmanager
-def client_with_database(*results, commit_error=False):
+def client_with_database(*results, commit_error=False, logged_in=True):
     engine = MagicMock()
     connection = MagicMock()
     engine.connect.return_value.__enter__.return_value = connection
@@ -40,6 +41,8 @@ def client_with_database(*results, commit_error=False):
         "backend.main.create_database_engine", return_value=engine
     ):
         with TestClient(create_app()) as client:
+            if logged_in:  # every API call now needs the token from POST /auth/login
+                client.headers["Authorization"] = f"Bearer {make_token(42)}"
             yield client, engine, connection
 
 
@@ -61,7 +64,7 @@ class ProfileTests(unittest.TestCase):
             response = client.get("/profile?user_id=999")
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json(), BASE)
-            self.assertEqual(conn.execute.call_args_list[0].args[1], {"email": "demo@gmail.com"})
+            self.assertEqual(conn.execute.call_args_list[0].args[1], {"user_id": 42})
             self.assertEqual(conn.execute.call_args_list[1].args[1], {"user_id": 42})
             self.assertNotIn("password", response.text)
             engine.begin.assert_not_called()
@@ -78,8 +81,8 @@ class ProfileTests(unittest.TestCase):
                 with client_with_database(user_result(None)) as (client, _, conn):
                     response = (client.get("/profile") if method == "get"
                                 else client.patch("/profile", json={"days_per_week": 4}))
-                    self.assertEqual(response.status_code, 404)
-                    self.assertEqual(response.json()["detail"], "Demo user not found.")
+                    self.assertEqual(response.status_code, 401)
+                    self.assertEqual(response.json()["detail"], "Please log in.")
                     self.assertEqual(conn.execute.call_count, 1)
         with client_with_database(user_result(), profile_result(None)) as (client, _, __):
             self.assertEqual(client.get("/profile").status_code, 404)

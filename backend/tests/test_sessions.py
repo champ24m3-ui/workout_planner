@@ -147,7 +147,7 @@ class SessionTests(unittest.TestCase):
     def test_missing_user_session_child_and_invalid_paths(self):
         for path in ("/sessions", "/sessions/701"):
             with client_with_database(user_result(None)) as (client, _, __):
-                self.assertEqual(client.get(path).status_code, 404)
+                self.assertEqual(client.get(path).status_code, 401)
         with client_with_database(user_result(), rows_result([])) as (client, _, __):
             self.assertEqual(client.get("/sessions/999").json(), {"detail": "Session not found."})
         with client_with_database(user_result(), profile_result(HEADER), rows_result([])) as (client, _, __):

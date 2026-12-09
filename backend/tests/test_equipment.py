@@ -44,7 +44,7 @@ class EquipmentTests(unittest.TestCase):
                 engine.begin.assert_not_called()
                 if path != "/equipment":
                     self.assertEqual(conn.execute.call_args_list[0].args[1],
-                                     {"email": "demo@gmail.com"})
+                                     {"user_id": 42})
 
     def test_invalid_payloads_do_not_access_database(self):
         invalid = [{}, {"add_equipment_ids": [], "remove_equipment_ids": []},
@@ -102,14 +102,14 @@ class EquipmentTests(unittest.TestCase):
             self.assertEqual(conn.execute.call_count, 4)
             self.assertFalse(any("INSERT" in str(call.args[0]) for call in conn.execute.call_args_list))
 
-    def test_missing_demo_user(self):
+    def test_deleted_user_is_401(self):
         for path in ("/user-equipment", "/exercises", "/exercises/eligible"):
             with self.subTest(path=path), client_with_database(user_result(None)) as (client, _, __):
-                self.assertEqual(client.get(path).status_code, 404)
+                self.assertEqual(client.get(path).status_code, 401)
         with client_with_database(user_result(None)) as (client, _, conn):
             self.assertEqual(client.patch("/user-equipment", json={
                 "add_equipment_ids": [17],
-            }).status_code, 404)
+            }).status_code, 401)
             self.assertEqual(conn.execute.call_count, 1)
 
     def test_query_and_write_failures_exit_transaction_without_success(self):

@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import event, text
 from sqlalchemy.exc import OperationalError
 
+from backend.auth import make_token
 from backend.config import Settings
 from backend.database import create_database_engine
 from backend.main import create_app
@@ -168,10 +169,10 @@ class EquipmentMySQLTests(unittest.TestCase):
             connection.execute(text("DELETE FROM users WHERE user_id=42"))
         before = self.rows("user_equipment")
         for path in ("/user-equipment", "/exercises", "/exercises/eligible"):
-            self.assertEqual(self.client.get(path).status_code, 404)
+            self.assertEqual(self.client.get(path).status_code, 401)
         self.assertEqual(self.client.patch("/user-equipment", json={
             "add_equipment_ids": [31],
-        }).status_code, 404)
+        }).status_code, 401)
         self.assertEqual(self.rows("user_equipment"), before)
         self.assertEqual([row["user_id"] for row in self.rows("users")], [99])
         self.assertEqual(self.client.get("/equipment").status_code, 200)
@@ -209,14 +210,14 @@ class EquipmentMySQLTests(unittest.TestCase):
         counts = {"attempts": 0, "returned": 0}
 
         def before_lock(connection, cursor, statement, parameters, context, many):
-            if "FROM users WHERE email" in statement and "FOR UPDATE" in statement:
+            if "FROM users WHERE user_id" in statement and "FOR UPDATE" in statement:
                 with guard:
                     counts["attempts"] += 1
                     if counts["attempts"] == 2:
                         second_attempt.set()
 
         def after_lock(connection, cursor, statement, parameters, context, many):
-            if "FROM users WHERE email" in statement and "FOR UPDATE" in statement:
+            if "FROM users WHERE user_id" in statement and "FOR UPDATE" in statement:
                 with guard:
                     counts["returned"] += 1
                     first = counts["returned"] == 1
@@ -286,6 +287,7 @@ def main():
         with patch("backend.main.create_database_engine", return_value=test_engine):
             with TestClient(create_app()) as client:
                 EquipmentMySQLTests.client = client
+                client.headers["Authorization"] = f"Bearer {make_token(42)}"  # fixture user 42
                 suite = unittest.defaultTestLoader.loadTestsFromTestCase(EquipmentMySQLTests)
                 result = unittest.TextTestRunner(stream=io.StringIO(), verbosity=2).run(suite)
         report.update({

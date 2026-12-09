@@ -117,7 +117,8 @@ Invoke-RestMethod http://127.0.0.1:8000/health/db
 Invoke-RestMethod http://127.0.0.1:8000/profile
 ```
 
-Swagger: http://127.0.0.1:8000/docs ปัจจุบันเป็น local demo ไม่มี login
+Swagger: http://127.0.0.1:8000/docs — ตั้งแต่ 2026-12-10 ต้อง login ก่อน ดู [team/LOGIN_SETUP.md](team/LOGIN_SETUP.md)
+(`/profile` ด้านบนจะตอบ 401 ถ้าไม่แนบ token ซึ่งถูกต้อง)
 ผลโปรไฟล์ขึ้นกับฐานข้อมูลแต่ละเครื่อง การ push/pull ไม่ sync ข้อมูล MySQL
 ผลทดสอบเดิมใน ROADMAP ไม่ใช่หลักฐานว่าเครื่องใหม่นี้ผ่านแล้ว
 การทดสอบ MySQL ที่สร้าง/ลบฐานข้อมูลชั่วคราวมีคำอธิบายแยกใน

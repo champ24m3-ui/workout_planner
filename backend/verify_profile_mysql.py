@@ -23,6 +23,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import event, text
 from sqlalchemy.exc import OperationalError
 
+from backend.auth import make_token
 from backend.config import Settings
 from backend.database import create_database_engine
 from backend.main import create_app
@@ -82,6 +83,7 @@ class ProfileMySQLTests(unittest.TestCase):
             self.user_id = connection.execute(text(
                 "SELECT user_id FROM users WHERE email='demo@gmail.com'"
             )).scalar_one()
+        self.client.headers["Authorization"] = f"Bearer {make_token(self.user_id)}"
 
     def rows(self):
         with self.engine.connect() as connection:
@@ -94,11 +96,11 @@ class ProfileMySQLTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         return response.json()
 
-    def test_missing_user_is_404_without_account_creation(self):
+    def test_missing_user_is_401_without_account_creation(self):
         with self.engine.begin() as connection:
             connection.execute(text("DELETE FROM users"))
-        self.assertEqual(self.client.get("/profile").status_code, 404)
-        self.assertEqual(self.client.patch("/profile", json=PROFILE).status_code, 404)
+        self.assertEqual(self.client.get("/profile").status_code, 401)
+        self.assertEqual(self.client.patch("/profile", json=PROFILE).status_code, 401)
         with self.engine.connect() as connection:
             self.assertEqual(connection.execute(text("SELECT COUNT(*) FROM users")).scalar_one(), 0)
 
@@ -176,14 +178,14 @@ class ProfileMySQLTests(unittest.TestCase):
         counts = {"attempts": 0, "returned": 0}
 
         def before_lock(connection, cursor, statement, parameters, context, many):
-            if "FROM users WHERE email" in statement and "FOR UPDATE" in statement:
+            if "FROM users WHERE user_id" in statement and "FOR UPDATE" in statement:
                 with guard:
                     counts["attempts"] += 1
                     if counts["attempts"] == 2:
                         second_attempt.set()
 
         def after_lock(connection, cursor, statement, parameters, context, many):
-            if "FROM users WHERE email" in statement and "FOR UPDATE" in statement:
+            if "FROM users WHERE user_id" in statement and "FOR UPDATE" in statement:
                 with guard:
                     counts["returned"] += 1
                     first = counts["returned"] == 1

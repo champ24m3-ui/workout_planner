@@ -22,7 +22,7 @@ Onboarding (Beginner, เลือกอุปกรณ์) → เลือก�
 กด "เริ่มฝึกวันนี้" → บันทึก set (น้ำหนัก/reps/RPE/RIR/พัก) → จบการฝึก → ดูประวัติ
 
 **ไม่ทำใน demo** (ใส่ในสไลด์ "แผนต่อไป"): AI generation, Statistics (1RM/Volume),
-Auto-regulation, Login/สมัครสมาชิก, deploy ขึ้น server, Preferences (favorite/excluded)
+Auto-regulation, สมัครสมาชิก (มีแค่ login 2 บัญชีที่กำหนดไว้), deploy ขึ้น server, Preferences (favorite/excluded)
 
 ## 2. กฎสำคัญ (ห้ามละเมิด)
 
@@ -32,7 +32,8 @@ Auto-regulation, Login/สมัครสมาชิก, deploy ขึ้น se
    ไฟล์นี้ขึ้นต้นด้วย `DROP DATABASE` (ดู [TEAM_SETUP.md](../TEAM_SETUP.md))
 3. **ห้าม commit** `backend/.env`, `node_modules/`, `frontend/dist/`
 4. แก้เฉพาะไฟล์ที่เป็นของตัวเองตามข้อ 4 เพื่อไม่ให้ git conflict
-5. ระบบมีผู้ใช้เดียว (demo user `demo@gmail.com`) ไม่มี login — ไม่ต้องทำหน้า login
+5. **มี login แล้ว (2026-12-10):** 2 บัญชี `ajgas` และ `ping` ไม่มีหน้าสมัครสมาชิก ดูข้อ 5.0 และ
+   [LOGIN_SETUP.md](LOGIN_SETUP.md) (ทุกคนต้องรัน `python -m backend.seed_users` 1 ครั้ง)
 6. เสร็จงานแล้วเพิ่มบันทึกสั้น ๆ ใน [docs/CHANGELOG.md](../CHANGELOG.md)
    (ส่วนบนสุด ระบุวันที่ ชื่อหน้า และวิธีที่ทดสอบจริง)
 
@@ -151,7 +152,26 @@ Vite จะ proxy ไปที่ `http://127.0.0.1:8000/profile` (ตัด `/a
 ## 5. API cheat sheet (backend ที่มีอยู่แล้ว)
 
 รายละเอียดเต็มดูที่ Swagger `/docs` หรือ [BACKEND_SPEC.md](../BACKEND_SPEC.md)
-ทุก route ใช้ demo user อัตโนมัติ ไม่ต้องส่ง user_id
+**ทุก route (ยกเว้น `/health`, `/auth/login`) ต้องแนบ token** — backend รู้ว่าเป็นใครจาก token เอง ไม่ต้องส่ง user_id
+
+### 5.0 Login (ใหม่ 2026-12-10)
+| Method | Path | Body / หมายเหตุ |
+| --- | --- | --- |
+| POST | `/auth/login` | `{"username": "ping", "password": "..."}` → 200 `{token, user_id, username, name}` · ผิด → 401 `"Invalid username or password."` |
+| GET | `/auth/me` | ใครกำลัง login อยู่ `{user_id, username, name}` (ใช้ตอนเปิดแอปเพื่อเช็กว่า token ยังใช้ได้) |
+
+สิ่งที่ frontend ต้องทำ (คนที่ 2):
+1. **หน้า `/login`**: ช่อง username + password + ปุ่มเข้าสู่ระบบ แสดง error เมื่อได้ 401 · ไม่มีปุ่มสมัคร
+2. เก็บ `token` (และ `name`) ใน `localStorage` หลัง login สำเร็จ
+3. **`client.js` ที่เดียว**: ทุก request ใส่ header `Authorization: Bearer <token>`
+4. ได้ **401** จาก route ไหนก็ตาม (ยกเว้นหน้า login เอง) → ลบ token แล้วไป `/login`
+   (token หมดอายุใน 12 ชม. และใช้ไม่ได้ถ้า backend restart โดยไม่ได้ตั้ง `AUTH_SECRET`)
+5. **หลัง login**: เรียก `GET /profile` → **404 = ผู้ใช้ใหม่ → พาไป `/onboarding` อัตโนมัติ** · 200 → Dashboard
+6. ปุ่ม **ออกจากระบบ** (เช่นในแถบบน): ลบ token → `/login` (ไม่ต้องเรียก API)
+7. ทุกหน้าที่ไม่ใช่ `/login` ต้อง login ก่อน (ไม่มี token → `/login`)
+8. แสดงชื่อผู้ใช้ (`name`) มุมบนได้ เพื่อให้เห็นชัดตอน demo ว่าสลับบัญชีแล้วข้อมูลแยกกัน
+
+ใน Swagger `/docs`: เรียก `POST /auth/login` → copy `token` → กดปุ่ม **Authorize** (มุมขวาบน) → วาง token → ยิง route อื่นได้
 
 ### Profile
 | Method | Path | Body / หมายเหตุ |
@@ -224,6 +244,7 @@ Set fields: `exercise_id` (ต้องมี), `program_exercise_id` (ใส่
 
 ## 6. กับดักที่ต้องรู้ (agent ต้องทำตาม)
 
+0. **401 = ยังไม่ได้ login หรือ token ใช้ไม่ได้แล้ว** → ไปหน้า `/login` (ดูข้อ 5.0) ไม่ใช่บั๊ก backend
 1. **ตัวเลขทศนิยม:** response ส่ง `target_weight`, `target_rpe`, `actual_weight`, `rpe`
    เป็น **string** เช่น `"72.50"` หรือ `null` → แปลงด้วย `Number()` ตอนแสดงผล
    แต่ request ต้องส่งเป็น **JSON number** (`72.5`) ห้ามส่ง string → ไม่งั้นได้ 422

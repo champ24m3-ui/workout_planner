@@ -39,7 +39,7 @@ class ProgramTests(unittest.TestCase):
             self.assertEqual(body["exercises"][0]["program_id"], 71)
             self.assertEqual(body["exercises"][0]["target_rpe"], "7.5")
             self.assertIsNone(body["exercises"][0]["target_weight"])
-            self.assertEqual(conn.execute.call_args_list[0].args[1], {"email": "demo@gmail.com"})
+            self.assertEqual(conn.execute.call_args_list[0].args[1], {"user_id": 42})
 
     def test_list_headers_and_detail_read_contract(self):
         with client_with_database(user_result(), rows_result([HEADER])) as (client, _, __):
@@ -110,9 +110,9 @@ class ProgramTests(unittest.TestCase):
     def test_missing_user_program_and_invalid_path(self):
         for path in ("/programs", "/programs/71"):
             with client_with_database(user_result(None)) as (client, _, __):
-                self.assertEqual(client.get(path).status_code, 404)
+                self.assertEqual(client.get(path).status_code, 401)
         with client_with_database(user_result(None)) as (client, _, __):
-            self.assertEqual(client.post("/programs", json=CREATE).status_code, 404)
+            self.assertEqual(client.post("/programs", json=CREATE).status_code, 401)
         with client_with_database(user_result(), rows_result([])) as (client, _, __):
             response = client.get("/programs/999")
             self.assertEqual(response.status_code, 404)
