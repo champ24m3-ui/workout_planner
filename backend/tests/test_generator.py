@@ -1,11 +1,14 @@
 """Generator rules (pure) and the preview endpoint (fake database)."""
 
+import json
 import random
 import unittest
+from decimal import Decimal
 
 from sqlalchemy.exc import OperationalError
 
-from backend.generator import GeneratorError, build_draft, choose_days, exercises_per_day
+from backend.generator import (GeneratorError, build_draft, choose_days, exercises_per_day,
+                               working_weight)
 from backend.programs import ProgramCreate
 from backend.tests.test_equipment import rows_result
 from backend.tests.test_profile import client_with_database, profile_result, user_result
@@ -32,6 +35,11 @@ CATALOG = [
 
 def draft(profile=PROFILE, catalog=CATALOG, split="auto", days=None):
     return build_draft(profile, catalog, split, days, random.Random(0))
+
+
+def as_request_json(program):
+    """Round-trip like the browser -> POST /programs (its route parses decimals as Decimal)."""
+    return json.loads(json.dumps(program), parse_float=Decimal)
 
 
 class ChooseDaysTests(unittest.TestCase):
@@ -115,6 +123,39 @@ class BuildDraftTests(unittest.TestCase):
         advanced = draft({**PROFILE, "fitness_level": "Advanced"}, catalog, days=["legs"])
         self.assertEqual({i["exercise_id"] for i in advanced["program"]["exercises"]}, {3, 4})
 
+    def test_focus_adds_a_slot_for_that_muscle(self):
+        groups = {e["exercise_id"]: e["muscle_group"] for e in CATALOG}
+        plain = draft(days=["upper"])["program"]
+        self.assertNotIn("Biceps", [groups[i["exercise_id"]] for i in plain["exercises"]])
+        focused = build_draft(PROFILE, CATALOG, "auto", ["upper"], random.Random(0),
+                              focus=["Biceps"])["program"]
+        self.assertIn("Biceps", [groups[i["exercise_id"]] for i in focused["exercises"]])
+        self.assertEqual(len(focused["exercises"]), 5)  # same length: last slot dropped
+        self.assertEqual(focused["focus_area"], "Build muscle +Biceps")
+        with self.assertRaises(GeneratorError):
+            build_draft(PROFILE, CATALOG, focus=["Arms"])
+
+    def test_stretch_closes_each_day_when_available(self):
+        catalog = CATALOG + [exercise(20, "Legs", "Static", is_stretch=True, optimal_rep_max=1)]
+        program = build_draft(PROFILE, catalog, "auto", ["legs"], random.Random(0),
+                              stretch=True)["program"]
+        last = program["exercises"][-1]
+        self.assertEqual((last["exercise_id"], last["exercise_order"], last["rep_max"]),
+                         (20, len(program["exercises"]), 1))
+        no_mat = build_draft(PROFILE, CATALOG, "auto", ["legs"], random.Random(0), stretch=True)
+        self.assertEqual(len(no_mat["program"]["exercises"]), len(program["exercises"]) - 1)
+        ProgramCreate.model_validate(as_request_json(program))
+
+    def test_records_set_the_starting_load(self):
+        # 100 kg x 5 -> 1RM 116.7; 8 reps at RPE 9 (1 in reserve) -> 89.7 -> rounded down 89.5
+        self.assertEqual(working_weight({"weight_kg": 100, "reps": 5}, 8, 9), 89.5)
+        program = build_draft(PROFILE, CATALOG, "auto", ["legs"], random.Random(0),
+                              records={2: {"weight_kg": 100, "reps": 5}})["program"]
+        first = program["exercises"][0]
+        self.assertEqual((first["exercise_id"], first["target_weight"]), (2, 89.5))  # preferred
+        self.assertTrue(all(i["target_weight"] is None for i in program["exercises"][1:]))
+        ProgramCreate.model_validate(as_request_json(program))
+
     def test_clear_errors(self):
         with self.assertRaises(GeneratorError):
             draft(catalog=[])  # no equipment selected
@@ -135,6 +176,20 @@ class PreviewEndpointTests(unittest.TestCase):
             self.assertEqual(len(response.json()["days"]), 3)
             self.assertEqual(conn.execute.call_count, 3)  # user, profile, eligible exercises
             engine.begin.assert_not_called()  # read-only: no transaction, nothing saved
+
+    def test_onboarding_answers_are_accepted_and_checked(self):
+        body = {"focus": ["Chest"], "stretch": True,
+                "records": [{"exercise_id": 4, "weight_kg": 60, "reps": 8}]}
+        with client_with_database(*self.results()) as (client, engine, conn):
+            response = client.post("/programs/generate/preview", json=body)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["program"]["focus_area"], "Build muscle +Chest")
+            self.assertEqual(conn.execute.call_count, 3)  # same three SELECTs, nothing new
+            engine.begin.assert_not_called()
+        for bad in ({"focus": ["Arms"]}, {"focus": ["Chest", "Back", "Legs", "Core"]},
+                    {"records": [{"exercise_id": 4, "weight_kg": 60, "reps": 0}]}):
+            with client_with_database(*self.results()) as (client, _, __):
+                self.assertEqual(client.post("/programs/generate/preview", json=bad).status_code, 422)
 
     def test_empty_body_means_auto(self):
         with client_with_database(*self.results()) as (client, _, __):

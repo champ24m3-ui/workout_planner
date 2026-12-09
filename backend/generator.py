@@ -118,10 +118,23 @@ def usable(exercise, fitness_level):
 # Step 3: pick exercises for each day and build the draft
 # ---------------------------------------------------------------------------
 
-def pick_day(day_type, pool, count, times_used, rng):
-    """Fill one day slot by slot. Prefer exercises used less in this program, then compounds."""
+FOCUS_GROUPS = ("Chest", "Back", "Shoulders", "Biceps", "Triceps", "Legs", "Core")
+
+
+def day_slots(day_type, focus):
+    """Each focus group that fits this day gets one extra slot right after the two main lifts,
+    so it is trained more and the last (least important) slot drops off when time runs out."""
+    base = SLOTS[day_type]
+    extra = [group for group in focus if group in base]
+    return base[:2] + extra + base[2:]
+
+
+def pick_day(day_type, pool, count, times_used, rng, focus=(), records=None):
+    """Fill one day slot by slot. Prefer exercises used less in this program,
+    then ones the user has a record for, then compounds."""
+    records = records or {}
     chosen = []
-    for group in SLOTS[day_type]:
+    for group in day_slots(day_type, focus):
         if len(chosen) == count:
             break
         candidates = [e for e in pool.get(group, []) if e not in chosen]
@@ -129,6 +142,7 @@ def pick_day(day_type, pool, count, times_used, rng):
             continue
         rng.shuffle(candidates)
         candidates.sort(key=lambda e: (times_used.get(e["exercise_id"], 0),
+                                       e["exercise_id"] not in records,
                                        e.get("mechanics") != "Compound"))
         chosen.append(candidates[0])
     for exercise in chosen:
@@ -136,8 +150,30 @@ def pick_day(day_type, pool, count, times_used, rng):
     return chosen
 
 
-def build_draft(profile, exercises, split="auto", custom_days=None, rng=None):
-    """Return {"split", "days", "program"}; "program" is a valid POST /programs body."""
+def pick_stretch(day_type, stretches, rng):
+    """One stretch for a muscle the day trained; None if the user has no stretch available."""
+    trained = set(SLOTS[day_type])
+    matching = [e for e in stretches if e["muscle_group"] in trained] or stretches
+    return rng.choice(matching) if matching else None
+
+
+def working_weight(record, reps, rpe):
+    """Starting load from the user's best set (weight x reps).
+    Epley 1RM = w * (1 + r/30); then the load for `reps` reps leaving (10 - RPE) in reserve,
+    rounded down to 0.5 kg so the first session is never heavier than the estimate."""
+    one_rep_max = record["weight_kg"] * (1 + record["reps"] / 30)
+    load = one_rep_max / (1 + (reps + 10 - rpe) / 30)
+    return min(int(load * 2) / 2, 999.5)  # program_exercises.target_weight is DECIMAL(5,2)
+
+
+def build_draft(profile, exercises, split="auto", custom_days=None, rng=None,
+                focus=(), stretch=False, records=None):
+    """Return {"split", "days", "program"}; "program" is a valid POST /programs body.
+    focus: muscle groups to train more; stretch: end each day with a stretch;
+    records: {exercise_id: {"weight_kg", "reps"}} best sets, used for starting loads."""
+    records = records or {}
+    if any(group not in FOCUS_GROUPS for group in focus):
+        raise GeneratorError(f"กลุ่มกล้ามที่เน้นต้องเป็น: {', '.join(FOCUS_GROUPS)}")
     required = ("fitness_level", "primary_goal", "days_per_week", "minutes_per_session")
     if any(profile.get(name) is None for name in required):
         raise GeneratorError("กรุณาตั้งค่า profile ให้ครบก่อนสร้างโปรแกรม")
@@ -152,25 +188,37 @@ def build_draft(profile, exercises, split="auto", custom_days=None, rng=None):
     for exercise in exercises:
         if usable(exercise, profile["fitness_level"]):
             pool.setdefault(exercise["muscle_group"], []).append(exercise)
+    stretches = [e for e in exercises if e.get("is_stretch")] if stretch else []
     if not pool:
         raise GeneratorError("ไม่มีท่าที่เล่นได้กับอุปกรณ์ที่เลือก กรุณาเลือกอุปกรณ์เพิ่ม")
 
     rng = rng or random.Random()
     times_used, items = {}, []
     for day_order, day_type in enumerate(days, start=1):
-        chosen = pick_day(day_type, pool, count, times_used, rng)
+        chosen = pick_day(day_type, pool, count, times_used, rng, focus, records)
         if not chosen:
             raise GeneratorError(
                 f"ไม่มีท่าสำหรับวัน{DAY_NAMES_TH[day_type]} (วันที่ {day_order}) "
                 "กับอุปกรณ์ที่เลือก กรุณาเลือกอุปกรณ์เพิ่มหรือเปลี่ยนประเภทวัน"
             )
         for exercise_order, exercise in enumerate(chosen, start=1):
+            record = records.get(exercise["exercise_id"])
             items.append({
                 "exercise_id": exercise["exercise_id"], "day_order": day_order,
                 "exercise_order": exercise_order, "target_sets": sets,
                 "rep_min": rep_min, "rep_max": rep_max,
-                "target_weight": None,  # first load unknown: the user picks it
+                # no record: first load unknown, the user picks it
+                "target_weight": working_weight(record, rep_max, rpe) if record else None,
                 "target_rpe": rpe, "target_rest_seconds": rest,
+            })
+        cooldown = pick_stretch(day_type, stretches, rng)
+        if cooldown:
+            # Stretches are static holds stored as 1 rep (the seed has no duration column).
+            items.append({
+                "exercise_id": cooldown["exercise_id"], "day_order": day_order,
+                "exercise_order": len(chosen) + 1, "target_sets": 2,
+                "rep_min": 1, "rep_max": 1, "target_weight": None,
+                "target_rpe": None, "target_rest_seconds": 0,
             })
 
     pattern = "/".join(DAY_LABELS[day] for day in days)
@@ -180,7 +228,8 @@ def build_draft(profile, exercises, split="auto", custom_days=None, rng=None):
         "program": {
             "program_name": f"{pattern} {len(days)} วัน/สัปดาห์",
             "program_type": pattern,
-            "focus_area": profile["primary_goal"],
+            # programs.focus_area is VARCHAR(50): goal + at most 3 focus groups fits.
+            "focus_area": profile["primary_goal"] + (f" +{'/'.join(focus)}" if focus else ""),
             "exercises": items,
         },
     }

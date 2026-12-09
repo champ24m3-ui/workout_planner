@@ -1,4 +1,17 @@
 # Changelog
+
+## 2026-12-10 — Generator: focus muscles, stretch cooldown, lift records
+
+`POST /programs/generate/preview` accepts three optional onboarding answers
+(not stored): `focus` (≤3 of Chest/Back/Shoulders/Biceps/Triceps/Legs/Core; each
+fitting group gets an extra slot after the two main lifts, and `focus_area`
+becomes e.g. `Build muscle +Biceps`), `stretch` (one stretch per day, 2×1 hold,
+only if the user owns a stretch's equipment, i.e. Yoga Mat) and `records`
+(≤10 best sets; Epley 1RM → starting `target_weight` for rep_max at target RPE,
+rounded down to 0.5 kg; recorded exercises are preferred). No schema or SQL
+change: the same three read-only SELECTs. Contract in FRONTEND_SHARED.md §7.
+71 unit tests pass; live preview against local MySQL returned 200 and wrote
+nothing.
 ## 2026-12-09 — Theme rules for person 3 (person 2)
 
 Added section 4.1 "ธีมและหน้าตา" to `docs/team/FRONTEND_SHARED.md`, which

@@ -17,6 +17,16 @@ from backend.profile import database_unavailable, demo_user_id
 
 
 DayType = Literal["full_body", "upper", "lower", "push", "pull", "legs"]
+FocusGroup = Literal["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Legs", "Core"]
+
+
+class LiftRecord(BaseModel):
+    """The user's best recent set of one exercise, e.g. Squat 80 kg x 5."""
+    model_config = ConfigDict(extra="forbid")
+
+    exercise_id: Annotated[int, Field(strict=True, gt=0)]
+    weight_kg: Annotated[float, Field(ge=0, le=999)]
+    reps: Annotated[int, Field(strict=True, ge=1, le=20)]
 
 
 class GenerateRequest(BaseModel):
@@ -24,6 +34,10 @@ class GenerateRequest(BaseModel):
 
     split: Literal["auto", "full_body", "upper_lower", "push_pull_legs"] = "auto"
     days: Annotated[list[DayType], Field(min_length=1, max_length=7)] | None = None
+    # Onboarding answers used only to shape this draft; none of them is stored by preview.
+    focus: Annotated[list[FocusGroup], Field(max_length=3)] = []
+    stretch: bool = False
+    records: Annotated[list[LiftRecord], Field(max_length=10)] = []
 
 
 # 1) The settings the rules need, from user_profiles (one row per user).
@@ -67,6 +81,9 @@ def generate_preview(request: Request, payload: GenerateRequest | None = None):
         raise database_unavailable() from None
     # The connection is back in the pool; the rest is plain Python.
     try:
-        return build_draft(dict(profile), exercises, payload.split, payload.days)
+        records = {r.exercise_id: {"weight_kg": r.weight_kg, "reps": r.reps} for r in payload.records}
+        return build_draft(dict(profile), exercises, payload.split, payload.days,
+                           focus=list(dict.fromkeys(payload.focus)),  # drop duplicates, keep order
+                           stretch=payload.stretch, records=records)
     except GeneratorError as error:
         raise HTTPException(422, str(error)) from None
