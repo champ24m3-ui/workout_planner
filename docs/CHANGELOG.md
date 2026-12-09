@@ -1,4 +1,22 @@
 # Changelog
+## 2026-12-08 — Frontend setup (person 2, Step 0)
+
+Created `frontend/` with Vite 8 + React 19 (JavaScript) + Tailwind CSS v4 +
+react-router-dom. `vite.config.js` proxies `/api/*` to `http://127.0.0.1:8000`
+and strips the prefix. Added `src/api/client.js` (fetch wrapper that turns
+every `detail` shape into readable text, handles 204, and reports when the
+backend is unreachable) and `src/lib/format.js` (`localDate`,
+`localDateTime`, `toNumber`, `formatRest`, `formatDate`). `App.jsx` has a
+navbar and every agreed route, including `/programs/new`. All pages are
+placeholders for now: person 2's pages say TODO (คนที่ 2) and Logger, History
+and SessionDetail say TODO (คนที่ 3).
+Removed the scaffold's sample assets.
+Checks actually run on this machine: `npm run build` passed; with the dev
+server and backend running, `GET /api/health` returned `{"status":"ok"}`,
+`GET /api/health/db` returned `connected`, and all 8 route paths returned 200
+over HTTP. Not checked in a browser yet (no browser automation in that
+session).
+
 ## 2026-12-08 — Change generator prescriptions per goal
 
 Build muscle 3×6–8 RPE 9 rest 180 s; Lose fat 3×10–12 RPE 7 rest 120 s;
