@@ -1,4 +1,181 @@
 # Changelog
+## 2026-12-09 — "Sport v2" look (person 2)
+
+From design mock-ups the user picked the dark "sport" direction; after trying a
+"v3" that followed the ui-ux-pro-max guidance (orange, Barlow Condensed) the
+user preferred "v2", kept with v3's fixes. `src/index.css` holds the theme in one
+place as Tailwind `@theme` tokens (`bg-ink`, `bg-surface`, `border-line`,
+`text-fg`/`text-muted`/`text-subtle`, `bg-brand` lime #D4FF3A for actions and
+the selected item, `bg-done` white for finished, `text-danger`,
+`font-display`), with a dark base and a reduced-motion rule; `index.html`
+loads Anton (display, one weight) and Kanit from Google Fonts. The top nav,
+Onboarding, Programs, NewProgram, Program View and Dashboard use these tokens
+(square corners, no icon tiles, big Anton English headings with the Thai title
+under them). Dashboard shows the next day of the current program as a large
+slanted title with a faint day number behind it (next day = this week's
+sessions of that program, modulo its days), a weekly goal bar (this week's
+sessions out of `days_per_week`, done white, next lime, with the number and
+text, not colour alone), the first three exercises and a START button to the
+logger, then the latest workout and a one-line profile summary. Program View
+shows one day at a time with 01/02/… day tabs and one START button for the
+selected day. No streak or PR is shown, since there is no data for them yet.
+The main menu moved to a fixed bottom bar on every screen size (หน้าหลัก ·
+โปรแกรม · ประวัติ · ตั้งค่า, icon above label, lime underline under the current
+page, iPhone safe-area padding); the top bar keeps only the WRKT/ logo, and
+`main` leaves 7rem at the bottom so the bar never covers content.
+Person 3's pages pick up the colours, fonts and both bars from `App.jsx` and the tokens.
+Checks actually run: `npm run build` passed and the built CSS contains the
+theme and arbitrary classes; a script found no unused icon imports (lint is
+still blocked by Smart App Control); computed contrast of the text tokens on
+their backgrounds is 5.8:1 or higher; the dev server served the changed files;
+through the proxy the current program (id 2, Push/Pull/Legs/Push) with 0
+sessions gives next day 1, "PUSH". Not yet checked in a browser.
+
+## 2026-12-09 — Review fixes (person 2)
+
+Fixed three bugs found by a code review of `feat/onboarding`:
+`api/client.js` now shows the "เชื่อมต่อ backend ไม่ได้ … พอร์ต 8000" hint
+when the Vite proxy answers a 5xx without JSON (what it does while the backend
+is stopped), not only on a network error; Onboarding now requires every
+profile field in edit mode too, so clearing the minutes and saving shows an
+error instead of silently keeping the old value; NewProgram shows the "ไปที่
+หน้าตั้งค่า" link for every 422/404 from preview (such as "สไตล์นี้ต้องเล่น
+อย่างน้อย 3 วัน/สัปดาห์"), not only when the text mentions equipment or profile.
+Checks actually run: `npm run build` passed; the client was run in Node with
+faked responses: an empty 500 and a network error gave the port-8000 hint,
+while a JSON 503 and a 422 kept the backend's message. Not run against a
+stopped backend.
+Browser test (user-reported, 2026-12-09): the user clicked through the Step 6
+flow in a browser (Dashboard → Onboarding → Programs → style → draft → save →
+start workout) after these fixes and reported that everything passed.
+## 2026-12-09 — Dashboard (person 2, Step 5)
+
+`/` loads the profile, `GET /programs` and `GET /sessions` separately, so one
+failing part shows its own error and the rest still appear. No profile (404)
+→ a "เริ่มต้นใช้งาน" card linking to `/onboarding`. Otherwise it shows the
+current program (the first `ACTIVE` one in the newest-first list) with its
+days and a "ดูตารางฝึก" link, or a "สร้างโปรแกรมใหม่" button when there is
+none; the latest workout (first `GET /sessions` item, date in Thai) with a link
+to `/history/<id>`, or a hint when there is none; and a profile summary
+(level, goal, days/week, minutes, location) with an edit link. `GET /sessions`
+is called through `api()` in the page, because `api/sessions.js` belongs to
+person 3. Added the level and location Thai labels to `src/lib/labels.js`.
+Checks actually run: `npm run build` passed; the dev server served the page;
+through the proxy profile, programs and sessions each returned 200; with two
+active programs on this machine (ids 1 and 2) the newest, id 2, is the one
+picked; sessions is empty here, so the "no workout yet" text is what shows.
+Program 2 was created by the user clicking "ใช้ตารางนี้" on `/programs/new` in a
+browser (user-reported), so that save path works from the page itself.
+Not yet checked: this Dashboard in a browser, and the no-profile card.
+## 2026-12-09 — Program View page (person 2, Step 4)
+
+`/programs/:programId` loads `GET /programs/{id}` and `GET /exercises`, groups
+exercises by `day_order` into "วันที่ N" cards sorted by `exercise_order`, and
+adds the Thai day name from `program_type` only when its count matches the
+number of days. Each exercise shows its name, muscle group, sets × reps, target
+RPE, rest ("1 นาที 30 วินาที") and target weight (`null` → "ครั้งแรก — เลือก
+น้ำหนักเอง", otherwise `Number(x)` kg). Each day has "เริ่มฝึกวันนี้", which
+goes to `/logger?programId=<id>&day=<day_order>` (person 3's page). A note says
+saved programs cannot be edited, with a link to `/programs/new`. 404, or 422
+for a non-numeric id, shows "ไม่พบโปรแกรม" with a link back. Moved the Thai
+muscle-group and goal labels to `src/lib/labels.js`, and the status badge to
+`src/components/ProgramStatusBadge.jsx`, so Programs, NewProgram and Program
+View share them.
+Checks actually run: `npm run build` passed; the dev server served the changed
+files; through the proxy test program 1 has days 1–4 whose labels came out as
+ส่วนบน/ส่วนล่าง/ส่วนบน/ส่วนล่าง, its target weights are all `null`, and RPE
+`"9.0"` converts to 9; `GET /programs/9999` returned 404 and
+`GET /programs/abc` 422. Not yet checked in a browser.
+## 2026-12-09 — New program page (person 2, Step 3.5)
+
+`/programs/new` loads the profile (no profile → a card linking to
+`/onboarding`) and offers the five play styles as cards, with "ให้ระบบเลือก
+ให้" first, marked "แนะนำ" and selected; styles that need more days per week
+are disabled and say how many days they need. Freestyle shows one day-type
+dropdown per day (starts at `min(days_per_week, 6)` rows; add or remove between
+1 and `days_per_week`). "สร้างตาราง" calls `POST /programs/generate/preview`
+with `{split}` or `{days}`. The draft is shown per day with Thai exercise
+names, muscle group, sets × reps, RPE and rest; each day header has a day-type
+dropdown that re-requests the draft with only that day changed, "สุ่มท่าใหม่"
+re-requests with the current days, the name is editable (1–100 characters),
+and all buttons are disabled while a request runs. "ใช้ตารางนี้" sends
+`{...program, program_name}` to `POST /programs` and opens `/programs/<id>`.
+Preview errors are shown as returned, with a link to `/onboarding` when they
+mention equipment or the profile; 404 `Not Found`/405 shows "ระบบสร้างโปรแกรมยัง
+ไม่พร้อม". The real endpoint was available, so no mock was used.
+Checks actually run (HTTP through the dev proxy, profile of 4 days):
+`npm run build` passed; auto gave Upper/Lower/Upper/Lower; changing day 1 to
+lower gave Legs/Core exercises on day 1; Freestyle legs/upper/legs gave
+exactly that; four previews left `GET /programs` at 0; five days returned the
+422 message; one test program ("ทดสอบ Step 3.5", id 1) was saved with the
+page's payload and read back with all 20 exercises. Not yet checked: clicking
+through the page in a browser, and the disabled styles with a 1-day profile.
+`/programs/<id>` is still the Step 4 placeholder.
+## 2026-12-09 — Onboarding steps, icons and nav underline (person 2)
+
+`/onboarding` for a user without a profile is now three steps with a "ขั้นที่
+1/3" counter and a progress bar (1 level and goal · 2 location, days and
+minutes · 3 equipment). "ถัดไป" checks only that step's fields, "ย้อนกลับ"
+keeps the answers, and everything is saved once at the last step (leaving
+midway saves nothing). A user who already has a profile sees the three parts
+stacked in one section with one "บันทึกการเปลี่ยนแปลง" button. Each equipment
+category has a select-all / remove-all button and a picked count, for gyms that
+do not have everything. Added the `lucide-react` icon package (teammates run
+`npm install` once after pulling): icons in the top nav, the level, goal and
+location choices, the presets and the program cards. The top nav now marks the
+current page with only a purple (indigo) underline.
+Checks actually run: `npm run build` passed; the running dev server served the
+changed files and the icon package; the user viewed the pages in a browser and
+confirmed the select-all buttons appear. `npm run lint` could not run because
+Windows Smart App Control blocks oxlint's native file on this machine (not a
+code error). Not yet checked: the step mode in a browser (this database
+already has a profile), and the save path after these changes.
+Machine note: Smart App Control also blocked SQLAlchemy's compiled file, so
+this machine's `.venv` has SQLAlchemy 2.1.6 installed without compiled parts
+and the other backend packages updated to `backend/requirements.txt`.
+## 2026-12-08 — Programs list page (person 2, Step 3)
+
+`/programs` lists `GET /programs` as cards (name, goal in Thai, schedule,
+start date, status badge with text) that open `/programs/<id>`, with a
+"สร้างโปรแกรมใหม่" button to `/programs/new`, an empty state with the same
+button, and loading and error states. Added `src/lib/dayTypes.js` with the
+agreed `day_type` table, so a generated `program_type` such as
+`Lower/Upper/Lower` shows as Thai day names (manual names are shown as typed).
+UI checked against the ui-ux-pro-max guidelines (empty state with action,
+status not shown by colour alone, focus rings, 44 px targets).
+Checks actually run: `npm run lint` and `npm run build` passed;
+`programDayLabels` returned the expected labels for a generated type and
+`null` for `Full Body`, a day-count mismatch and `null`; through the proxy
+`GET /api/programs` returned 200 with an empty list on this machine, so the
+empty state is what the page shows. Cards were not checked with real
+programs yet, and nothing was clicked in a browser.
+
+## 2026-12-08 — API modules and Onboarding page (person 2, Steps 1–2)
+
+Added `src/api/profile.js`, `src/api/equipment.js` and `src/api/programs.js`
+covering profile GET/PATCH, equipment, user-equipment GET/PATCH, exercises,
+eligible exercises, program list/detail/create and generate preview.
+`/onboarding` now has a profile form (choice buttons with Thai labels that send
+the exact English values; 1–7 days; 30/45/60/90 minutes or typed) and an
+equipment checklist grouped by category, with Gym (select all) and Home
+(Bodyweight only) quick buttons that only tick boxes. The save button sends
+only changed profile fields (all five when no profile exists), sends the
+equipment difference (skipped when empty), then opens `/programs`. It blocks
+saving with no equipment and shows the eligible exercise count, and shows
+loading and error states.
+Checks actually run on this machine: `npm run lint` and `npm run build`
+passed. Through the dev-server proxy, the same API calls the page makes were
+run: Gym minus 2 items gave 20 user-equipment rows, then the original
+selection (1, 10, 11) was restored; an empty equipment diff and
+`days_per_week = 0` both returned 422; `minutes_per_session` 45 read back as
+45 and was set back to 60. Not clicked through in a browser yet.
+UI review with the ui-ux-pro-max skill: errors now show under each field
+plus a summary that receives focus after a failed save and links to each
+field; required fields get `*` when no profile exists; buttons and inputs
+have a keyboard focus ring; the typed-minutes input is at least 44 px tall;
+ticked equipment is highlighted and the selected count is announced.
+`npm run lint` and `npm run build` passed again after these changes.
+
 ## 2026-12-08 — Frontend setup (person 2, Step 0)
 
 Created `frontend/` with Vite 8 + React 19 (JavaScript) + Tailwind CSS v4 +

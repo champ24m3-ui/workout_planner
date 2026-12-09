@@ -5,6 +5,8 @@ export class ApiError extends Error {
   }
 }
 
+const UNREACHABLE = "เชื่อมต่อ backend ไม่ได้ — ตรวจว่ารัน backend อยู่ที่พอร์ต 8000";
+
 function describe(detail) {
   if (!detail) return "เกิดข้อผิดพลาด";
   if (typeof detail === "string") return detail;
@@ -23,10 +25,12 @@ export async function api(path, { method = "GET", body } = {}) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, "เชื่อมต่อ backend ไม่ได้ — ตรวจว่ารัน backend อยู่ที่พอร์ต 8000");
+    throw new ApiError(0, UNREACHABLE);
   }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);
+  // ตอน backend ปิดอยู่ Vite proxy ตอบ 5xx ที่ไม่มี JSON แทนการต่อไม่ติด
+  if (res.status >= 500 && data === null) throw new ApiError(res.status, UNREACHABLE);
   if (!res.ok) throw new ApiError(res.status, describe(data?.detail));
   return data;
 }
