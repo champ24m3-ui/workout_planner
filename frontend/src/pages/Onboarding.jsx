@@ -1,5 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  Building2,
+  CalendarDays,
+  Check,
+  CheckCheck,
+  ChevronLeft,
+  ChevronRight,
+  Dumbbell,
+  Flame,
+  HeartPulse,
+  House,
+  LoaderCircle,
+  Sprout,
+  Target,
+  TrendingUp,
+  Trophy,
+  X,
+} from "lucide-react";
 import { getProfile, patchProfile } from "../api/profile";
 import {
   getEligibleExercises,
@@ -10,18 +28,18 @@ import {
 
 // ค่าที่ส่งต้องเป็นภาษาอังกฤษตรงตาม backend; label เป็นภาษาไทย
 const FITNESS_LEVELS = [
-  { value: "Beginner", label: "มือใหม่" },
-  { value: "Intermediate", label: "ระดับกลาง" },
-  { value: "Advanced", label: "ขั้นสูง" },
+  { value: "Beginner", label: "มือใหม่", icon: Sprout },
+  { value: "Intermediate", label: "ระดับกลาง", icon: TrendingUp },
+  { value: "Advanced", label: "ขั้นสูง", icon: Trophy },
 ];
 const GOALS = [
-  { value: "Build muscle", label: "เพิ่มกล้ามเนื้อ" },
-  { value: "Lose fat", label: "ลดไขมัน" },
-  { value: "General fitness", label: "สุขภาพทั่วไป" },
+  { value: "Build muscle", label: "เพิ่มกล้ามเนื้อ", icon: Dumbbell },
+  { value: "Lose fat", label: "ลดไขมัน", icon: Flame },
+  { value: "General fitness", label: "สุขภาพทั่วไป", icon: HeartPulse },
 ];
 const LOCATIONS = [
-  { value: "Home", label: "ที่บ้าน" },
-  { value: "Gym", label: "ที่ยิม" },
+  { value: "Home", label: "ที่บ้าน", icon: House },
+  { value: "Gym", label: "ที่ยิม", icon: Building2 },
 ];
 const DAY_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
 const MINUTE_PRESETS = [30, 45, 60, 90];
@@ -47,6 +65,28 @@ const EMPTY_FORM = {
   days_per_week: null,
   minutes_per_session: "",
 };
+
+// ขั้นของฟอร์ม: ช่องไหนอยู่ขั้นไหน (ใช้ตรวจทีละขั้น)
+const STEPS = [
+  {
+    title: "ระดับและเป้าหมาย",
+    hint: "บอกเราว่าคุณอยู่ระดับไหน และอยากได้อะไรจากการฝึก",
+    icon: Target,
+    fields: ["fitness_level", "primary_goal"],
+  },
+  {
+    title: "สถานที่และเวลา",
+    hint: "ฝึกที่ไหน กี่วันต่อสัปดาห์ และครั้งละกี่นาที",
+    icon: CalendarDays,
+    fields: ["workout_location", "days_per_week", "minutes_per_session"],
+  },
+  {
+    title: "อุปกรณ์ที่มี",
+    hint: "ระบบจะเลือกเฉพาะท่าที่เล่นได้กับอุปกรณ์ที่คุณมี",
+    icon: Dumbbell,
+    fields: ["equipment"],
+  },
+];
 
 function toForm(profile) {
   if (!profile) return EMPTY_FORM;
@@ -86,31 +126,38 @@ function FieldError({ id, message }) {
   );
 }
 
+// ตัวเลือกแบบปุ่ม: ถ้า option มี icon จะแสดงเป็นการ์ดใหญ่ ไม่มีจะเป็นปุ่มเล็ก
 function ChoiceGroup({ id, label, options, value, onChange, required, error, children }) {
   const errorId = `${id}-error`;
+  const asCards = options.some((option) => option.icon);
   return (
     <fieldset id={id} tabIndex={-1} aria-describedby={error ? errorId : undefined} className="outline-none">
       <legend className="mb-2 text-sm font-semibold text-slate-700">
         {label}
         {required && <RequiredMark />}
       </legend>
-      <div className="flex flex-wrap gap-2">
+      <div className={asCards ? "grid grid-cols-2 gap-2 sm:grid-cols-3" : "flex flex-wrap gap-2"}>
         {options.map((option) => {
           const selected = option.value === value;
+          const Icon = option.icon;
+          const stateClass = selected
+            ? "border-indigo-600 bg-indigo-600 text-white"
+            : error
+              ? "border-red-400 bg-white text-slate-700 hover:bg-slate-100"
+              : "border-slate-300 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50";
           return (
             <button
               key={option.value}
               type="button"
               aria-pressed={selected}
               onClick={() => onChange(option.value)}
-              className={`min-h-11 rounded-lg border px-4 py-2 text-sm font-medium transition-colors duration-150 ${FOCUS_RING} ${
-                selected
-                  ? "border-indigo-600 bg-indigo-600 text-white"
-                  : error
-                    ? "border-red-400 bg-white text-slate-700 hover:bg-slate-100"
-                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+              className={`rounded-xl border text-sm font-medium transition-colors duration-150 ${FOCUS_RING} ${stateClass} ${
+                asCards
+                  ? "flex min-h-20 flex-col items-center justify-center gap-1.5 px-3 py-3"
+                  : "min-h-11 px-4 py-2"
               }`}
             >
+              {Icon && <Icon className="h-6 w-6" aria-hidden="true" />}
               {option.label}
             </button>
           );
@@ -122,12 +169,53 @@ function ChoiceGroup({ id, label, options, value, onChange, required, error, chi
   );
 }
 
-function Section({ title, children }) {
+// หัวข้อของแต่ละส่วน (ไอคอน + ชื่อ + คำอธิบาย) ใช้ทั้งโหมดทีละขั้นและโหมดแก้ไข
+function SectionHeading({ index, headingRef }) {
+  const { icon: Icon, title, hint } = STEPS[index];
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <h2 className="mb-4 text-lg font-bold">{title}</h2>
-      <div className="space-y-5">{children}</div>
-    </section>
+    <div className="flex items-start gap-3">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+        <Icon className="h-5 w-5" aria-hidden="true" />
+      </div>
+      <div>
+        <h2 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="text-lg font-bold outline-none">
+          {title}
+        </h2>
+        <p className="text-sm text-slate-600">{hint}</p>
+      </div>
+    </div>
+  );
+}
+
+// หัวขั้น: "ขั้นที่ 1/3" + แถบความคืบหน้า
+function StepHeader({ step, headingRef }) {
+  return (
+    <div className="space-y-3">
+      <p className="text-sm font-semibold text-indigo-700">
+        ขั้นที่ {step + 1}/{STEPS.length}
+      </p>
+      <div
+        className="flex gap-1.5"
+        role="progressbar"
+        aria-label="ความคืบหน้าการตั้งค่า"
+        aria-valuemin={1}
+        aria-valuemax={STEPS.length}
+        aria-valuenow={step + 1}
+        aria-valuetext={`ขั้นที่ ${step + 1} จาก ${STEPS.length}`}
+      >
+        {STEPS.map((s, index) => (
+          <div
+            key={s.title}
+            className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
+              index <= step ? "bg-indigo-600" : "bg-slate-200"
+            }`}
+          />
+        ))}
+      </div>
+      <div className="pt-2">
+        <SectionHeading index={step} headingRef={headingRef} />
+      </div>
+    </div>
   );
 }
 
@@ -138,7 +226,11 @@ export default function Onboarding() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({}); // { fieldId: ข้อความ }
+  const [step, setStep] = useState(0);
+  // มี profile อยู่แล้วตอนเปิดหน้า = โหมดแก้ไข: แสดงทุกส่วนเรียงลงมา ไม่ต้องกดถัดไป
+  const [editMode, setEditMode] = useState(false);
   const alertRef = useRef(null);
+  const headingRef = useRef(null);
 
   const [savedProfile, setSavedProfile] = useState(null); // null = ยังไม่มี profile
   const [form, setForm] = useState(EMPTY_FORM);
@@ -165,6 +257,7 @@ export default function Onboarding() {
         if (cancelled) return;
         const ids = new Set(userEquipment.map((item) => item.equipment_id));
         setSavedProfile(profile);
+        setEditMode(profile !== null);
         setForm(toForm(profile));
         setEquipment(allEquipment);
         setOriginalIds(ids);
@@ -220,6 +313,17 @@ export default function Onboarding() {
       return next;
     });
 
+  // ติ๊กหรือเอาออกทั้งหมวด
+  const setGroup = (ids, pick) =>
+    changeEquipment((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) {
+        if (pick) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+
   // ปุ่มตั้งค่าเร็ว: ติ๊กบนหน้าจอเท่านั้น ยังไม่บันทึก
   const presetGym = () => changeEquipment(new Set(equipment.map((item) => item.equipment_id)));
   const presetHome = () =>
@@ -231,7 +335,7 @@ export default function Onboarding() {
       ),
     );
 
-  // คืนค่า { fieldId: ข้อความ } เรียงตามลำดับบนหน้าจอ
+  // คืนค่า { fieldId: ข้อความ } ของทุกช่อง เรียงตามลำดับขั้น
   function validate() {
     const errors = {};
     if (!savedProfile) {
@@ -251,19 +355,62 @@ export default function Onboarding() {
     return errors;
   }
 
-  // ย้าย focus ไปที่กล่อง error หลังบันทึกไม่ผ่าน (ให้คนใช้คีย์บอร์ด/screen reader รู้)
-  // นับเฉพาะครั้งที่กดบันทึกแล้วไม่ผ่าน เพื่อไม่ให้ focus กระโดดตอนผู้ใช้กำลังแก้ช่อง
-  const [failedAttempts, setFailedAttempts] = useState(0);
+  // เฉพาะ error ของช่องในขั้นที่ระบุ
+  function errorsForStep(index, errors) {
+    return Object.fromEntries(
+      Object.entries(errors).filter(([field]) => STEPS[index].fields.includes(field)),
+    );
+  }
+
+  // เปลี่ยนขั้นแล้วย้าย focus ไปที่หัวข้อขั้นใหม่ (ให้คนใช้คีย์บอร์ด/screen reader รู้ว่าเปลี่ยนหน้า)
+  const [stepChanges, setStepChanges] = useState(0);
   useEffect(() => {
-    if (failedAttempts > 0) alertRef.current?.focus();
-  }, [failedAttempts]);
+    if (stepChanges > 0) headingRef.current?.focus();
+  }, [stepChanges]);
+
+  function goToStep(index, { focusHeading = true } = {}) {
+    setStep(index);
+    setSaveError("");
+    if (focusHeading) {
+      setStepChanges((n) => n + 1);
+      window.scrollTo({ top: 0 });
+    }
+  }
+
+  // แสดง error ของขั้นนั้น แล้ว focus ช่องแรกที่ผิด
+  function showStepErrors(errors) {
+    setSaveError("");
+    setFieldErrors(errors);
+    const firstField = Object.keys(errors)[0];
+    requestAnimationFrame(() => {
+      const target = document.getElementById(firstField);
+      target?.scrollIntoView({ block: "center" });
+      target?.focus({ preventScroll: true });
+    });
+  }
+
+  function handleNext() {
+    const errors = errorsForStep(step, validate());
+    if (Object.keys(errors).length > 0) {
+      showStepErrors(errors);
+      return;
+    }
+    setFieldErrors({});
+    goToStep(step + 1);
+  }
 
   async function handleSave() {
     const errors = validate();
+    if (Object.keys(errors).length > 0 && editMode) {
+      showStepErrors(errors); // ทุกช่องอยู่บนหน้าเดียวกันแล้ว
+      return;
+    }
     if (Object.keys(errors).length > 0) {
-      setSaveError("");
-      setFieldErrors(errors);
-      setFailedAttempts((n) => n + 1);
+      // ย้อนไปขั้นแรกที่ยังมีช่องผิด
+      const badStep = STEPS.findIndex((_, index) => Object.keys(errorsForStep(index, errors)).length > 0);
+      // ไม่ focus หัวข้อ เพราะจะ focus ช่องที่ผิดแทน
+      if (badStep !== step) goToStep(badStep, { focusHeading: false });
+      showStepErrors(errorsForStep(badStep, errors));
       return;
     }
     setFieldErrors({});
@@ -295,16 +442,23 @@ export default function Onboarding() {
       navigate("/programs");
     } catch (err) {
       setSaveError(`บันทึกไม่สำเร็จ: ${err.message}`);
-      setFailedAttempts((n) => n + 1);
+      requestAnimationFrame(() => alertRef.current?.focus());
     } finally {
       setSaving(false);
     }
   }
 
-  if (loading) return <p className="text-slate-600">กำลังโหลด...</p>;
+  if (loading) {
+    return (
+      <p role="status" className="flex items-center gap-2 text-slate-600">
+        <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+        กำลังโหลด...
+      </p>
+    );
+  }
   if (loadError) {
     return (
-      <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+      <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
         โหลดข้อมูลไม่สำเร็จ: {loadError}
       </div>
     );
@@ -312,6 +466,16 @@ export default function Onboarding() {
 
   const equipmentChanged =
     selectedIds.size !== originalIds.size || [...selectedIds].some((id) => !originalIds.has(id));
+  const isLastStep = editMode || step === STEPS.length - 1;
+  const showsStep = (index) => editMode || step === index;
+  // ในโหมดแก้ไข แต่ละส่วนมีหัวข้อของตัวเองและเส้นคั่น
+  const editHeading = (index) =>
+    editMode && (
+      <div className={index > 0 ? "border-t border-slate-100 pt-6" : undefined}>
+        <SectionHeading index={index} />
+      </div>
+    );
+  const required = !savedProfile;
 
   return (
     <div className="space-y-6">
@@ -319,200 +483,257 @@ export default function Onboarding() {
         <h1 className="text-2xl font-bold">ตั้งค่าผู้ใช้</h1>
         <p className="text-sm text-slate-600">
           {savedProfile
-            ? "แก้ไขข้อมูลส่วนตัวและอุปกรณ์ที่มี แล้วกดบันทึกท้ายหน้า"
-            : "เริ่มต้นใช้งาน — กรอกข้อมูลให้ครบเพื่อให้ระบบจัดโปรแกรมให้"}
+            ? "แก้ไขข้อมูลที่ต้องการ แล้วกดบันทึกท้ายหน้า"
+            : "เริ่มต้นใช้งาน — ตอบ 3 ขั้นสั้น ๆ เพื่อให้ระบบจัดโปรแกรมให้"}
         </p>
       </div>
 
-      <Section title="1. ข้อมูลส่วนตัว">
-        {!savedProfile && (
+      <section className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        {!editMode && <StepHeader step={step} headingRef={headingRef} />}
+
+        {required && step < 2 && (
           <p className="text-sm text-slate-600">
             ช่องที่มี <span className="text-red-600">*</span> ต้องกรอก
           </p>
         )}
-        <ChoiceGroup
-          id="fitness_level"
-          label={FIELD_LABELS.fitness_level}
-          options={FITNESS_LEVELS}
-          value={form.fitness_level}
-          onChange={(v) => setField("fitness_level", v)}
-          required={!savedProfile}
-          error={fieldErrors.fitness_level}
-        />
-        <ChoiceGroup
-          id="primary_goal"
-          label={FIELD_LABELS.primary_goal}
-          options={GOALS}
-          value={form.primary_goal}
-          onChange={(v) => setField("primary_goal", v)}
-          required={!savedProfile}
-          error={fieldErrors.primary_goal}
-        />
-        <ChoiceGroup
-          id="workout_location"
-          label={FIELD_LABELS.workout_location}
-          options={LOCATIONS}
-          value={form.workout_location}
-          onChange={(v) => setField("workout_location", v)}
-          required={!savedProfile}
-          error={fieldErrors.workout_location}
-        />
-        <ChoiceGroup
-          id="days_per_week"
-          label={FIELD_LABELS.days_per_week}
-          options={DAY_OPTIONS.map((d) => ({ value: d, label: `${d} วัน` }))}
-          value={form.days_per_week}
-          onChange={(v) => setField("days_per_week", v)}
-          required={!savedProfile}
-          error={fieldErrors.days_per_week}
-        />
-        <ChoiceGroup
-          id="minutes_per_session"
-          label={`${FIELD_LABELS.minutes_per_session} (นาที)`}
-          options={MINUTE_PRESETS.map((m) => ({ value: m, label: `${m} นาที` }))}
-          value={Number(form.minutes_per_session)}
-          onChange={(v) => setField("minutes_per_session", v)}
-          required={!savedProfile}
-          error={fieldErrors.minutes_per_session}
-        >
-          <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
-            หรือพิมพ์เอง
-            <input
-              type="number"
-              min="1"
-              step="1"
-              inputMode="numeric"
-              value={form.minutes_per_session}
-              onChange={(e) => setField("minutes_per_session", e.target.value)}
-              aria-invalid={fieldErrors.minutes_per_session ? true : undefined}
-              aria-describedby={
-                fieldErrors.minutes_per_session ? "minutes_per_session-error" : undefined
-              }
-              className={`min-h-11 w-24 rounded-lg border px-3 py-2 text-base ${FOCUS_RING} ${
-                fieldErrors.minutes_per_session ? "border-red-500" : "border-slate-300"
-              }`}
+
+        {showsStep(0) && (
+          <div className="space-y-6">
+            {editHeading(0)}
+            <ChoiceGroup
+              id="fitness_level"
+              label={FIELD_LABELS.fitness_level}
+              options={FITNESS_LEVELS}
+              value={form.fitness_level}
+              onChange={(v) => setField("fitness_level", v)}
+              required={required}
+              error={fieldErrors.fitness_level}
             />
-            นาที
-          </label>
-        </ChoiceGroup>
-      </Section>
-
-      <Section title="2. อุปกรณ์ที่มี">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-slate-700">ตั้งค่าเร็ว:</span>
-          <button
-            type="button"
-            onClick={presetGym}
-            className={`min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm transition-colors duration-150 hover:bg-slate-100 ${FOCUS_RING}`}
-          >
-            ยิม (เลือกทั้งหมด)
-          </button>
-          <button
-            type="button"
-            onClick={presetHome}
-            className={`min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm transition-colors duration-150 hover:bg-slate-100 ${FOCUS_RING}`}
-          >
-            ที่บ้าน (Bodyweight)
-          </button>
-        </div>
-        <p className="text-sm text-slate-600" aria-live="polite">
-          เลือกแล้ว {selectedIds.size} จาก {equipment.length} ชิ้น
-          {equipmentChanged && " · ยังไม่ได้บันทึก"}
-        </p>
-
-        <div
-          id="equipment"
-          tabIndex={-1}
-          aria-describedby={fieldErrors.equipment ? "equipment-error" : undefined}
-          className="space-y-5 outline-none"
-        >
-          {groups.map(([category, items]) => (
-            <fieldset key={category}>
-              <legend className="mb-2 text-sm font-semibold text-slate-700">{category}</legend>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {items.map((item) => {
-                  const checked = selectedIds.has(item.equipment_id);
-                  return (
-                    <label
-                      key={item.equipment_id}
-                      className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 transition-colors duration-150 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-500 ${
-                        checked
-                          ? "border-indigo-300 bg-indigo-50"
-                          : "border-slate-200 hover:bg-slate-50"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleEquipment(item.equipment_id)}
-                        className="h-5 w-5 accent-indigo-600 focus-visible:outline-none"
-                      />
-                      <span className="text-sm">{item.equipment_name}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-          ))}
-        </div>
-
-        {fieldErrors.equipment ? (
-          <FieldError id="equipment-error" message={fieldErrors.equipment} />
-        ) : selectedIds.size === 0 ? (
-          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-            ต้องเลือกอุปกรณ์อย่างน้อย 1 ชิ้น (ถ้าไม่มีอุปกรณ์ ให้เลือก Bodyweight)
-          </p>
-        ) : (
-          eligibleCount !== null && (
-            <p className="text-sm text-slate-600">
-              อุปกรณ์ที่บันทึกไว้ล่าสุดเล่นได้ {eligibleCount} ท่า
-              {eligibleCount === 0 && " — ยังไม่มีท่าที่เล่นได้ ต้องเลือกอุปกรณ์อย่างน้อย 1 ชิ้น"}
-            </p>
-          )
+            <ChoiceGroup
+              id="primary_goal"
+              label={FIELD_LABELS.primary_goal}
+              options={GOALS}
+              value={form.primary_goal}
+              onChange={(v) => setField("primary_goal", v)}
+              required={required}
+              error={fieldErrors.primary_goal}
+            />
+          </div>
         )}
-      </Section>
 
-      {(saveError || Object.keys(fieldErrors).length > 0) && (
-        <div
-          ref={alertRef}
-          role="alert"
-          tabIndex={-1}
-          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 outline-none focus-visible:ring-2 focus-visible:ring-red-500"
-        >
-          {saveError || (
-            <>
-              <p className="font-semibold">ยังบันทึกไม่ได้ — กรุณาแก้ {Object.keys(fieldErrors).length} รายการ:</p>
-              <ul className="mt-1 list-disc pl-5">
-                {Object.keys(fieldErrors).map((fieldId) => (
-                  <li key={fieldId}>
-                    <a
-                      href={`#${fieldId}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        const target = document.getElementById(fieldId);
-                        target?.scrollIntoView({ block: "center" });
-                        target?.focus({ preventScroll: true });
-                      }}
-                      className="underline underline-offset-2"
+        {showsStep(1) && (
+          <div className="space-y-6">
+            {editHeading(1)}
+            <ChoiceGroup
+              id="workout_location"
+              label={FIELD_LABELS.workout_location}
+              options={LOCATIONS}
+              value={form.workout_location}
+              onChange={(v) => setField("workout_location", v)}
+              required={required}
+              error={fieldErrors.workout_location}
+            />
+            <ChoiceGroup
+              id="days_per_week"
+              label={FIELD_LABELS.days_per_week}
+              options={DAY_OPTIONS.map((d) => ({ value: d, label: `${d} วัน` }))}
+              value={form.days_per_week}
+              onChange={(v) => setField("days_per_week", v)}
+              required={required}
+              error={fieldErrors.days_per_week}
+            />
+            <ChoiceGroup
+              id="minutes_per_session"
+              label={`${FIELD_LABELS.minutes_per_session} (นาที)`}
+              options={MINUTE_PRESETS.map((m) => ({ value: m, label: `${m} นาที` }))}
+              value={Number(form.minutes_per_session)}
+              onChange={(v) => setField("minutes_per_session", v)}
+              required={required}
+              error={fieldErrors.minutes_per_session}
+            >
+              <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
+                หรือพิมพ์เอง
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  inputMode="numeric"
+                  value={form.minutes_per_session}
+                  onChange={(e) => setField("minutes_per_session", e.target.value)}
+                  aria-invalid={fieldErrors.minutes_per_session ? true : undefined}
+                  aria-describedby={
+                    fieldErrors.minutes_per_session ? "minutes_per_session-error" : undefined
+                  }
+                  className={`min-h-11 w-24 rounded-lg border px-3 py-2 text-base ${FOCUS_RING} ${
+                    fieldErrors.minutes_per_session ? "border-red-500" : "border-slate-300"
+                  }`}
+                />
+                นาที
+              </label>
+            </ChoiceGroup>
+          </div>
+        )}
+
+        {showsStep(2) && (
+          <div className="space-y-5">
+            {editHeading(2)}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-slate-700">ตั้งค่าเร็ว:</span>
+              <button
+                type="button"
+                onClick={presetGym}
+                className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm transition-colors duration-150 hover:bg-slate-100 ${FOCUS_RING}`}
+              >
+                <Building2 className="h-4 w-4" aria-hidden="true" />
+                ยิม (เลือกทั้งหมด)
+              </button>
+              <button
+                type="button"
+                onClick={presetHome}
+                className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm transition-colors duration-150 hover:bg-slate-100 ${FOCUS_RING}`}
+              >
+                <House className="h-4 w-4" aria-hidden="true" />
+                ที่บ้าน (Bodyweight)
+              </button>
+            </div>
+            <p className="text-sm text-slate-600" aria-live="polite">
+              เลือกแล้ว {selectedIds.size} จาก {equipment.length} ชิ้น
+              {equipmentChanged && " · ยังไม่ได้บันทึก"}
+            </p>
+
+            <div
+              id="equipment"
+              tabIndex={-1}
+              aria-describedby={fieldErrors.equipment ? "equipment-error" : undefined}
+              className="space-y-5 outline-none"
+            >
+              {groups.map(([category, items], groupIndex) => {
+                const ids = items.map((item) => item.equipment_id);
+                const pickedCount = ids.filter((id) => selectedIds.has(id)).length;
+                const allPicked = pickedCount === ids.length;
+                const labelId = `equipment-group-${groupIndex}`;
+                return (
+                <fieldset key={category} aria-labelledby={labelId}>
+                  {/* หัวหมวด + ปุ่มติ๊ก/เอาออกทั้งหมวด (บางยิมไม่ได้มีครบทุกอย่าง) */}
+                  <legend className="mb-2 flex w-full items-center justify-between gap-2">
+                    <span id={labelId} className="text-sm font-semibold text-slate-700">
+                      {category}
+                      <span className="ml-1.5 font-normal text-slate-500">
+                        ({pickedCount}/{ids.length})
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setGroup(ids, !allPicked)}
+                      aria-label={`${allPicked ? "เอาออกทั้งหมด" : "เลือกทั้งหมด"}ในหมวด ${category}`}
+                      className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-indigo-700 transition-colors duration-150 hover:bg-indigo-50 ${FOCUS_RING}`}
                     >
-                      {FIELD_LABELS[fieldId]}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-      )}
+                      {allPicked ? (
+                        <X className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <CheckCheck className="h-4 w-4" aria-hidden="true" />
+                      )}
+                      {allPicked ? "เอาออกทั้งหมด" : "เลือกทั้งหมด"}
+                    </button>
+                  </legend>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {items.map((item) => {
+                      const checked = selectedIds.has(item.equipment_id);
+                      return (
+                        <label
+                          key={item.equipment_id}
+                          className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 transition-colors duration-150 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-500 ${
+                            checked
+                              ? "border-indigo-300 bg-indigo-50"
+                              : "border-slate-200 hover:bg-slate-50"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleEquipment(item.equipment_id)}
+                            className="h-5 w-5 accent-indigo-600 focus-visible:outline-none"
+                          />
+                          <span className="text-sm">{item.equipment_name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+                );
+              })}
+            </div>
 
-      <button
-        type="button"
-        onClick={handleSave}
-        disabled={saving}
-        className={`min-h-12 w-full rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`}
-      >
-        {saving ? "กำลังบันทึก..." : "บันทึกและสร้างโปรแกรม"}
-      </button>
+            {fieldErrors.equipment ? (
+              <FieldError id="equipment-error" message={fieldErrors.equipment} />
+            ) : selectedIds.size === 0 ? (
+              <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+                ต้องเลือกอุปกรณ์อย่างน้อย 1 ชิ้น (ถ้าไม่มีอุปกรณ์ ให้เลือก Bodyweight)
+              </p>
+            ) : (
+              eligibleCount !== null && (
+                <p className="text-sm text-slate-600">
+                  อุปกรณ์ที่บันทึกไว้ล่าสุดเล่นได้ {eligibleCount} ท่า
+                  {eligibleCount === 0 && " — ยังไม่มีท่าที่เล่นได้ ต้องเลือกอุปกรณ์อย่างน้อย 1 ชิ้น"}
+                </p>
+              )
+            )}
+          </div>
+        )}
+
+        {saveError && (
+          <div
+            ref={alertRef}
+            role="alert"
+            tabIndex={-1}
+            className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+          >
+            {saveError}
+          </div>
+        )}
+
+        <div className="flex gap-3 border-t border-slate-100 pt-5">
+          {!editMode && step > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setFieldErrors({});
+                goToStep(step - 1);
+              }}
+              disabled={saving}
+              className={`inline-flex min-h-12 items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-4 py-3 font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`}
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              ย้อนกลับ
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={isLastStep ? handleSave : handleNext}
+            disabled={saving}
+            className={`inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`}
+          >
+            {isLastStep ? (
+              saving ? (
+                <>
+                  <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
+                  กำลังบันทึก...
+                </>
+              ) : (
+                <>
+                  <Check className="h-5 w-5" aria-hidden="true" />
+                  {editMode ? "บันทึกการเปลี่ยนแปลง" : "เสร็จสิ้น · บันทึก"}
+                </>
+              )
+            ) : (
+              <>
+                ถัดไป
+                <ChevronRight className="h-5 w-5" aria-hidden="true" />
+              </>
+            )}
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

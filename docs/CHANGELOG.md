@@ -1,4 +1,26 @@
 # Changelog
+## 2026-12-09 — Onboarding steps, icons and nav underline (person 2)
+
+`/onboarding` for a user without a profile is now three steps with a "ขั้นที่
+1/3" counter and a progress bar (1 level and goal · 2 location, days and
+minutes · 3 equipment). "ถัดไป" checks only that step's fields, "ย้อนกลับ"
+keeps the answers, and everything is saved once at the last step (leaving
+midway saves nothing). A user who already has a profile sees the three parts
+stacked in one section with one "บันทึกการเปลี่ยนแปลง" button. Each equipment
+category has a select-all / remove-all button and a picked count, for gyms that
+do not have everything. Added the `lucide-react` icon package (teammates run
+`npm install` once after pulling): icons in the top nav, the level, goal and
+location choices, the presets and the program cards. The top nav now marks the
+current page with only a purple (indigo) underline.
+Checks actually run: `npm run build` passed; the running dev server served the
+changed files and the icon package; the user viewed the pages in a browser and
+confirmed the select-all buttons appear. `npm run lint` could not run because
+Windows Smart App Control blocks oxlint's native file on this machine (not a
+code error). Not yet checked: the step mode in a browser (this database
+already has a profile), and the save path after these changes.
+Machine note: Smart App Control also blocked SQLAlchemy's compiled file, so
+this machine's `.venv` has SQLAlchemy 2.1.6 installed without compiled parts
+and the other backend packages updated to `backend/requirements.txt`.
 ## 2026-12-08 — Programs list page (person 2, Step 3)
 
 `/programs` lists `GET /programs` as cards (name, goal in Thai, schedule,

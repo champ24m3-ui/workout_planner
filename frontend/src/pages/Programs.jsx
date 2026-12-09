@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { ArrowRight, CalendarDays, ClipboardList, Flag, LoaderCircle, Plus, Target } from "lucide-react";
 import { getPrograms } from "../api/programs";
 import { formatDate } from "../lib/format";
 import { programDayLabels } from "../lib/dayTypes";
@@ -22,9 +23,10 @@ function NewProgramButton({ className = "" }) {
   return (
     <Link
       to="/programs/new"
-      className={`inline-flex min-h-11 items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 ${FOCUS_RING} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 ${FOCUS_RING} ${className}`}
     >
-      + สร้างโปรแกรมใหม่
+      <Plus className="h-5 w-5" aria-hidden="true" />
+      สร้างโปรแกรมใหม่
     </Link>
   );
 }
@@ -61,27 +63,33 @@ function ProgramCard({ program }) {
           <h2 className="font-bold text-slate-900">{program.program_name}</h2>
           <StatusBadge status={program.status} />
         </div>
-        <dl className="mt-2 space-y-1 text-sm text-slate-600">
+        <dl className="mt-2 space-y-1.5 text-sm text-slate-600">
           {focus && (
-            <div className="flex gap-1">
+            <div className="flex items-center gap-1.5">
+              <Target className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
               <dt>เป้าหมาย:</dt>
               <dd>{focus}</dd>
             </div>
           )}
           {days && (
-            <div className="flex gap-1">
+            <div className="flex items-center gap-1.5">
+              <CalendarDays className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
               <dt>ตาราง:</dt>
               <dd>{days}</dd>
             </div>
           )}
           {program.start_date && (
-            <div className="flex gap-1">
+            <div className="flex items-center gap-1.5">
+              <Flag className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
               <dt>เริ่ม:</dt>
               <dd>{formatDate(program.start_date)}</dd>
             </div>
           )}
         </dl>
-        <p className="mt-3 text-sm font-medium text-indigo-700">ดูตารางฝึก →</p>
+        <p className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-indigo-700">
+          ดูตารางฝึก
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </p>
       </Link>
     </li>
   );
@@ -114,7 +122,8 @@ export default function Programs() {
   }
   if (programs === null) {
     return (
-      <p role="status" className="text-slate-600">
+      <p role="status" className="flex items-center gap-2 text-slate-600">
+        <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
         กำลังโหลด...
       </p>
     );
@@ -134,6 +143,9 @@ export default function Programs() {
 
       {programs.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-700">
+            <ClipboardList className="h-6 w-6" aria-hidden="true" />
+          </div>
           <p className="font-semibold text-slate-800">ยังไม่มีโปรแกรม</p>
           <p className="mt-1 text-sm text-slate-600">
             ให้ระบบจัดตารางฝึกตามข้อมูลและอุปกรณ์ที่คุณตั้งไว้
