@@ -16,6 +16,10 @@ const num = (v) => (v === null || v === undefined ? "" : String(toNumber(v)));
 const prevText = (s) => (s ? `${toNumber(s.actual_weight) ?? "BW"} × ${s.actual_reps}` : null);
 const SWIPE = 104; // px ที่แถวเลื่อนไปเมื่อเปิดปุ่มลบ
 
+// id ของแถวว่าง (ไม่ซ้ำทั้งแอป) — ตัวนับระดับไฟล์ ไม่อ่าน ref ระหว่าง render
+let blankSeq = 0;
+const newBlanks = (count) => Array.from({ length: count }, () => ++blankSeq);
+
 function SetRow({ n, saved, previous, target, onSave, onDelete }) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ kg: "", reps: "", rpe: "" });
@@ -208,8 +212,6 @@ export default function ExerciseCard({ exercise, exerciseId, item, sets, previou
     rest: item?.target_rest_seconds ?? 90,
   };
   // แถวว่าง: แต่ละแถวมี id ของตัวเอง ปัดลบแถวไหนก็หายแถวนั้น (ตัวเลขที่พิมพ์ไว้ในแถวอื่นไม่เลื่อน)
-  const nextBlankId = useRef(0);
-  const newBlanks = (count) => Array.from({ length: count }, () => nextBlankId.current++);
   const [blanks, setBlanks] = useState(() => newBlanks(Math.max(target.sets - sets.length, 0)));
   const dropBlank = (id) => setBlanks((b) => b.filter((x) => x !== id));
   const savedSorted = [...sets].sort((x, y) => x.set_number - y.set_number || x.set_log_id - y.set_log_id);

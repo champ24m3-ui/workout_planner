@@ -11,8 +11,16 @@ turning back into an empty row). Built on pointer events with
 library. Each empty row now has its own id (`blanks` instead of `extraRows`),
 so the row you swipe away is the one removed and numbers typed in other rows
 stay put. Keyboard users still delete a saved set by tapping it and pressing
-🗑. A hint line under the list in `Logger.jsx`. No backend or DB change. Not
-built or run here (no Node.js on this machine).
+🗑. A hint line under the list in `Logger.jsx`. No backend or DB change.
+Checked on person 3's machine: `npm run lint` flagged reading a ref during
+render (the empty-row id counter), so the ids now come from a module-level
+counter. Lint 0 warnings; build passes; headless Chrome as `ping` passed 9/9:
+the hint shows; swiping an empty row removes only that row and keeps "50"
+typed in the next row; a 30px swipe snaps back; a vertical drag does not
+open the button; ✓ still saves; tapping a saved row still edits; tapping an
+open row closes it without editing or deleting; swiping a saved set deletes
+it in the DB with no new empty row; a touch swipe works. The test session was
+deleted.
 
 ## 2026-12-10 — Cleanup, red danger buttons, demo script for new features
 
