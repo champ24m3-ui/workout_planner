@@ -5,7 +5,6 @@ import { useRef, useState } from "react";
 import { Check, LoaderCircle, Plus, Timer, Trash2, TrendingDown, TrendingUp, X } from "lucide-react";
 import { addSets, deleteSet, patchSet } from "../../api/sessions";
 import { formatRest, toNumber } from "../../lib/format";
-import { muscleLabel } from "../../lib/labels";
 import { createPayload, nextSetNumber, parseSetForm, patchPayload } from "../../lib/workoutLog";
 import { FOCUS_RING } from "../../lib/ui";
 import RpeSheet from "./RpeSheet";
@@ -219,19 +218,29 @@ function SetRow({ n, saved, previous, target, onSave, onDelete }) {
 
 // item = ท่าตามโปรแกรม (program_exercise) หรือ null ถ้าเป็นท่าที่เพิ่มเอง
 // onRemove: เอาท่านี้ออกจากการฝึกครั้งนี้ (Logger ถามยืนยันถ้ามี set แล้ว)
-// "แนะนำ 63 kg (+5%)" + เหตุผล · ขึ้น = สีเขียว, ลง = สีแดง, เท่าเดิม = สีเทา
-function SuggestionLine({ suggestion }) {
+// เหตุผลสั้น ๆ ตามกฎเดียวกับ backend/suggestions.py (เหตุผลเต็มของ backend ยาวเกินสำหรับการ์ด)
+function shortReason(s, item) {
+  const reps = s.last_reps;
+  const rpe = s.last_rpe == null ? null : toNumber(s.last_rpe);
+  if (s.change_percent < 0) return `ครั้งก่อนหมดแรง ได้แค่ ${reps} ครั้ง`;
+  const parts = [];
+  if (item && reps > item.rep_max) parts.push(`ได้ ${reps} ครั้ง เกินเป้า`);
+  if (rpe != null && item?.target_rpe != null && rpe < toNumber(item.target_rpe)) parts.push(`เบาไป (RPE ${rpe})`);
+  return parts.length ? `ครั้งก่อน${parts.join(" และ")}` : "";
+}
+
+// ปรับ: "↗ เพิ่มเป็น 90 kg" สีเขียว + บรรทัดเล็ก "ครั้งก่อนเบาไป (RPE 6)" / "↘ ลดเป็น …" สีแดง · เท่าเดิม: "ใช้น้ำหนักเดิม 73 kg" สีเทา
+function SuggestionLine({ suggestion, item }) {
   const percent = suggestion.change_percent;
   const weight = toNumber(suggestion.suggested_weight);
-  const Icon = percent > 0 ? TrendingUp : percent < 0 ? TrendingDown : null;
-  const tone = percent > 0 ? "text-brand" : percent < 0 ? "text-danger" : "text-muted";
+  if (percent === 0) return <p className="text-sm font-medium text-muted">ใช้น้ำหนักเดิม {weight} kg</p>;
+  const Icon = percent > 0 ? TrendingUp : TrendingDown;
+  const reason = shortReason(suggestion, item);
   return (
-    <p className="mt-1 text-sm">
-      <span className={`inline-flex items-center gap-1 font-medium ${tone}`}>
-        {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}
-        {percent === 0 ? `ใช้น้ำหนักเดิม ${weight} kg` : `แนะนำ ${weight} kg (${percent > 0 ? "+" : ""}${percent}%)`}
-      </span>
-      <span className="block text-xs text-muted">{suggestion.reason}</span>
+    <p className={`text-sm ${percent > 0 ? "text-brand" : "text-danger"}`}>
+      <Icon className="mr-1 inline h-4 w-4 align-[-3px]" aria-hidden="true" />
+      <span className="font-medium">{percent > 0 ? "เพิ่ม" : "ลด"}เป็น {weight} kg</span>
+      {reason && <span className="block text-xs text-muted">{reason}</span>}
     </p>
   );
 }
@@ -291,10 +300,7 @@ export default function ExerciseCard({ exercise, exerciseId, item, sets, previou
       <div className="flex items-start justify-between gap-3 px-1">
         <div className="min-w-0">
           <h2 className="text-lg font-medium leading-snug">{exercise?.exercise_name ?? `ท่า #${exerciseId}`}</h2>
-          <p className="text-sm text-muted">
-            {[muscleLabel(exercise?.muscle_group), item ? `เป้า ${target.sets}×${target.reps}` : "เพิ่มเอง"].filter(Boolean).join(" · ")}
-          </p>
-          {suggestion && <SuggestionLine suggestion={suggestion} />}
+          {suggestion && <SuggestionLine suggestion={suggestion} item={item} />}
         </div>
         <div className="flex shrink-0 items-start gap-1">
           <p className={`pt-2 font-display text-2xl leading-none ${done >= target.sets ? "text-done" : "text-subtle"}`} aria-label={`ทำแล้ว ${done} จาก ${target.sets} set`}>

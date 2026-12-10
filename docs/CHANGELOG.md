@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-10 — Logger cards: shorter header with suggestion
+
+Every exercise card header now has only the exercise name and, when there is
+one, the weight suggestion. The muscle and target line ("ขา · เป้า 3×8–10",
+"เพิ่มเอง") is gone: the target reps already show in the REPS placeholder and
+the set count in 0/3. The backend's long reason is no longer shown. Same
+weight: "ใช้น้ำหนักเดิม 73 kg" (grey, one line). Change: "↗ เพิ่มเป็น 90 kg"
+(brand) or "↘ ลดเป็น 81.5 kg" (danger), with a short reason on a small line
+below: "ครั้งก่อนเบาไป (RPE 6)", "ครั้งก่อนได้ 13 ครั้ง เกินเป้า",
+"ครั้งก่อนหมดแรง ได้แค่ 4 ครั้ง". It is built in `shortReason()` in
+`ExerciseCard.jsx` from the suggestion's last_reps/last_rpe and the program's
+rep_max/target_rpe, using the same rules as `backend/suggestions.py`. Checks:
+lint 0 warnings; build passes; headless Chrome as ping passed 9/9 (real data,
+plus mocked −5% and +10% cases, plus the API failing). Test sessions were
+deleted.
+
 ## 2026-12-10 — Logger shows weight suggestions
 
 `api/programs.js` gets `getSuggestions`. `Logger.jsx` loads
