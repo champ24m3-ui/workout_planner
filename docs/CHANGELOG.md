@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-10 — RPE sheet: clearer wording
+
+The RPE descriptions now say what the number means in plain words: "ในเซ็ตนั้น
+ยังยกต่อได้อีก N ครั้งก่อนหมดแรง" instead of the short "เหลืออีก N ครั้ง",
+which users could read the wrong way. RPE 9.5 and 10 also say it in full. The
+subtitle is now "ตอนวางน้ำหนักลง ยังยกต่อได้อีกกี่ครั้ง" (one line on a phone),
+and the duplicated "7:" prefix before the description is gone, since the big
+number already shows it. Only text in `components/logger/RpeSheet.jsx` changed.
+Checks: lint 0 warnings; build passes; headless Chrome as ping passed 5/5 (all
+9 values, no overflow, "เสร็จ" fills the RPE cell). The test session was
+deleted; ping's own sessions were not touched.
+
 ## 2026-12-10 — Weight trend card on the home page
 
 Frontend only (`GET /body-measurements`), modelled on a smart-scale app
