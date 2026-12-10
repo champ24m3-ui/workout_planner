@@ -10,6 +10,7 @@ import { formatDate, toNumber } from "../lib/format";
 import { focusLabel, LEVEL_LABELS, LOCATION_LABELS } from "../lib/labels";
 import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING, INPUT } from "../lib/ui";
 import { ErrorBox, Spinner } from "../components/Feedback";
+import WeightChart from "../components/WeightChart";
 
 function Row({ label, value }) {
   return (
@@ -132,6 +133,7 @@ export default function Settings() {
           </button>
         </form>
         <ErrorBox>{weightError}</ErrorBox>
+        <WeightChart weights={data.weights} />
       </section>
 
       <button type="button" onClick={logout} className={`${BTN_SECONDARY} w-full`}>
