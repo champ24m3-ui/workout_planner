@@ -1,20 +1,22 @@
-import { BrowserRouter, NavLink, Route, Routes } from "react-router-dom";
-import { ClipboardList, History as HistoryIcon, House, Settings } from "lucide-react";
+import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { ClipboardList, History as HistoryIcon, House, Settings as SettingsIcon } from "lucide-react";
 import Dashboard from "./pages/Dashboard.jsx";
-import Onboarding from "./pages/Onboarding.jsx";
+import Login from "./pages/Login.jsx";
+import Setup from "./pages/Setup.jsx";
+import Settings from "./pages/Settings.jsx";
 import Programs from "./pages/Programs.jsx";
-import NewProgram from "./pages/NewProgram.jsx";
 import ProgramView from "./pages/ProgramView.jsx";
 import Logger from "./pages/Logger.jsx";
 import History from "./pages/History.jsx";
 import SessionDetail from "./pages/SessionDetail.jsx";
+import { getSession } from "./lib/auth";
 
 // ลำดับเดียวกับแบบตัวอย่าง: หน้าหลัก · โปรแกรม · ประวัติ · ตั้งค่า
 const NAV_ITEMS = [
   { to: "/", label: "หน้าหลัก", icon: House, end: true },
   { to: "/programs", label: "โปรแกรม", icon: ClipboardList },
   { to: "/history", label: "ประวัติ", icon: HistoryIcon },
-  { to: "/onboarding", label: "ตั้งค่า", icon: Settings },
+  { to: "/settings", label: "ตั้งค่า", icon: SettingsIcon },
 ];
 
 // แถบบน: แค่โลโก้
@@ -28,6 +30,13 @@ function TopBar() {
           className="font-display text-2xl tracking-wide text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
           WRKT<span className="text-brand">/</span>
+        </NavLink>
+        {/* ชื่อบัญชีที่ login อยู่ — ให้เห็นชัดตอน demo สลับบัญชี */}
+        <NavLink
+          to="/settings"
+          className="ml-auto flex min-h-11 items-center text-sm text-muted hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          {getSession()?.name}
         </NavLink>
       </div>
     </header>
@@ -73,27 +82,49 @@ function NotFound() {
   return <p className="text-muted">ไม่พบหน้านี้</p>;
 }
 
+// ต้องเข้าสู่ระบบก่อนทุกหน้า (ยกเว้น /login)
+function RequireAuth() {
+  const location = useLocation();
+  if (!getSession()) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  return <Outlet />;
+}
+
+// หน้าปกติ: แถบบน + เมนูล่าง
+function Shell() {
+  return (
+    <div className="min-h-screen bg-ink text-fg">
+      <TopBar />
+      {/* pb-28 = เว้นที่ให้เมนูด้านล่าง ไม่ให้บังเนื้อหาท้ายหน้า */}
+      <main className="mx-auto max-w-3xl px-4 pt-6 pb-28">
+        <Outlet />
+      </main>
+      <BottomNav />
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
-      <div className="min-h-screen bg-ink text-fg">
-        <TopBar />
-        {/* pb-28 = เว้นที่ให้เมนูด้านล่าง ไม่ให้บังเนื้อหาท้ายหน้า */}
-        <main className="mx-auto max-w-3xl px-4 pt-6 pb-28">
-          <Routes>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route element={<RequireAuth />}>
+          {/* เต็มจอ ไม่มีเมนู: ตั้งค่าทีละคำถาม และระหว่างฝึก */}
+          <Route path="/setup" element={<Setup mode="full" />} />
+          <Route path="/programs/new" element={<Setup mode="program" />} />
+          <Route path="/logger" element={<Logger />} />
+          <Route element={<Shell />}>
             <Route path="/" element={<Dashboard />} />
-            <Route path="/onboarding" element={<Onboarding />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/onboarding" element={<Navigate to="/settings" replace />} />
             <Route path="/programs" element={<Programs />} />
-            <Route path="/programs/new" element={<NewProgram />} />
             <Route path="/programs/:programId" element={<ProgramView />} />
-            <Route path="/logger" element={<Logger />} />
             <Route path="/history" element={<History />} />
             <Route path="/history/:sessionId" element={<SessionDetail />} />
             <Route path="*" element={<NotFound />} />
-          </Routes>
-        </main>
-        <BottomNav />
-      </div>
+          </Route>
+        </Route>
+      </Routes>
     </BrowserRouter>
   );
 }

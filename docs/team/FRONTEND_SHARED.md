@@ -81,19 +81,20 @@ frontend/
          SessionDetail.jsx                     # คนที่ 3
 ```
 
-**Routes ที่ตกลงกัน** (ใช้ส่งต่องานระหว่างคน):
+**Routes** (2026-12-10: ผู้ใช้ให้รวมงานคนที่ 2 และ 3 เป็นชุดเดียว ต้อง login ก่อนทุกหน้า):
 
 | Path | หน้า | เจ้าของ |
 | --- | --- | --- |
-| `/` | Dashboard | คนที่ 2 |
-| `/onboarding` | Profile + Equipment | คนที่ 2 |
-| `/programs` | รายการโปรแกรม | คนที่ 2 |
-| `/programs/new` | เลือกสไตล์การเล่น + ดู/ปรับร่าง + บันทึก | คนที่ 2 |
-| `/programs/:programId` | ตารางฝึกแต่ละวัน | คนที่ 2 |
-| `/logger?programId=<id>&day=<day_order>` | บันทึกการฝึกของวันนั้น | คนที่ 3 |
-| `/logger` (ไม่มี query) | บันทึกแบบอิสระ ไม่ผูกโปรแกรม (ถ้ามีเวลา) | คนที่ 3 |
-| `/history` | รายการ session | คนที่ 3 |
-| `/history/:sessionId` | รายละเอียด session / แก้ไข / ลบ | คนที่ 3 |
+| `/login` | เข้าสู่ระบบ / สมัคร (รอ API — ดู [AUTH_REQUEST.md](AUTH_REQUEST.md)) | รวม |
+| `/setup` | ตั้งค่าทีละคำถาม → สร้างร่าง → บันทึกโปรแกรม (เต็มจอ) | รวม |
+| `/` | Dashboard (ไม่มี profile → ส่งไป `/setup`) | รวม |
+| `/settings` | ข้อมูลของฉัน, บันทึกน้ำหนัก, ตั้งค่าใหม่, ออกจากระบบ (`/onboarding` redirect มาที่นี่) | รวม |
+| `/programs` | รายการโปรแกรม | รวม |
+| `/programs/new` | ขั้นของโปรแกรมใน wizard (เน้นส่วน/สไตล์/ยืด/สถิติ) → ร่าง → บันทึก (เต็มจอ) | รวม |
+| `/programs/:programId` | ตารางฝึกแต่ละวัน | รวม |
+| `/logger?programId=<id>&day=<day_order>[&sessionId=<id>]` | ระหว่างฝึก (เต็มจอ) เปิดแล้วสร้าง session ทันที | รวม |
+| `/history` | รายการ session | รวม |
+| `/history/:sessionId` | รายละเอียด session / แก้ไข / ลบ | รวม |
 
 **Proxy:** frontend เรียก API ด้วย prefix `/api` เสมอ เช่น `fetch("/api/profile")`
 Vite จะ proxy ไปที่ `http://127.0.0.1:8000/profile` (ตัด `/api` ออก) จึงไม่ต้องตั้ง CORS

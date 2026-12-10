@@ -1,0 +1,219 @@
+// การ์ดท่าใน Logger: ตาราง SET · ครั้งก่อน · KG · REPS · RPE · ✓
+// ✓ แถวที่ยังไม่บันทึก = บันทึก (ช่องว่างใช้ค่าครั้งก่อน) · แตะแถวที่บันทึกแล้ว = แก้/ลบ
+import { useState } from "react";
+import { Check, LoaderCircle, Plus, Timer, Trash2, X } from "lucide-react";
+import { addSets, deleteSet, patchSet } from "../../api/sessions";
+import { formatRest, toNumber } from "../../lib/format";
+import { muscleLabel } from "../../lib/labels";
+import { createPayload, nextSetNumber, parseSetForm, patchPayload } from "../../lib/workoutLog";
+import { FOCUS_RING } from "../../lib/ui";
+
+const GRID = "grid grid-cols-[2rem_minmax(0,1fr)_3.75rem_3.25rem_3rem_2.75rem] items-center gap-1.5";
+const CELL_INPUT = `h-11 w-full min-w-0 rounded-sm bg-ink text-center text-base text-fg placeholder:text-subtle ${FOCUS_RING}`;
+
+const num = (v) => (v === null || v === undefined ? "" : String(toNumber(v)));
+const prevText = (s) => (s ? `${toNumber(s.actual_weight) ?? "BW"} × ${s.actual_reps}` : null);
+
+function SetRow({ n, saved, previous, target, onSave, onDelete }) {
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ kg: "", reps: "", rpe: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const open = !saved || editing;
+
+  function startEdit() {
+    setForm({ kg: num(saved.actual_weight), reps: String(saved.actual_reps), rpe: num(saved.rpe) });
+    setError("");
+    setEditing(true);
+  }
+
+  async function submit() {
+    // ช่องว่าง → ใช้ค่าครั้งก่อน (หรือน้ำหนักเป้าหมาย) ตามที่แสดงเป็น placeholder
+    const raw = {
+      actual_weight: form.kg || (saved ? "" : num(previous?.actual_weight ?? target.weight)),
+      actual_reps: form.reps || (saved ? "" : previous ? String(previous.actual_reps) : ""),
+      rpe: form.rpe,
+    };
+    const { values, error: formError } = parseSetForm(raw);
+    if (formError) return setError(formError);
+    setBusy(true);
+    setError("");
+    try {
+      if (saved) {
+        const changes = patchPayload({ actual_weight: values.actual_weight, actual_reps: values.actual_reps, rpe: values.rpe }, saved);
+        if (Object.keys(changes).length) await onSave(changes, saved);
+        setEditing(false);
+      } else {
+        const { actual_weight, actual_reps, rpe } = values;
+        await onSave(createPayload({ actual_weight, actual_reps, rpe }), null);
+        setForm({ kg: "", reps: "", rpe: "" });
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    try {
+      await onDelete(saved);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+
+  const weightHint = num(previous?.actual_weight ?? target.weight) || "kg";
+  const repsHint = previous ? String(previous.actual_reps) : target.reps;
+
+  return (
+    <li>
+      <div className={`${GRID} rounded-sm py-1 ${saved && !editing ? "bg-surface-2" : ""}`}>
+        {editing ? (
+          <button type="button" onClick={remove} disabled={busy} aria-label={`ลบ set ${n}`} className={`flex h-11 items-center justify-center rounded-sm text-danger hover:bg-danger-bg ${FOCUS_RING}`}>
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+          </button>
+        ) : (
+          <span className="text-center font-display text-lg">{n}</span>
+        )}
+        <span className="truncate text-sm text-subtle">{prevText(previous) ?? "ครั้งแรก"}</span>
+
+        {open ? (
+          <>
+            <input aria-label={`set ${n} น้ำหนัก kg`} inputMode="decimal" value={form.kg} placeholder={weightHint} onChange={(e) => setForm({ ...form, kg: e.target.value })} className={CELL_INPUT} />
+            <input aria-label={`set ${n} จำนวนครั้ง`} inputMode="numeric" value={form.reps} placeholder={repsHint} onChange={(e) => setForm({ ...form, reps: e.target.value })} className={CELL_INPUT} />
+            <input aria-label={`set ${n} RPE`} inputMode="decimal" value={form.rpe} placeholder="-" onChange={(e) => setForm({ ...form, rpe: e.target.value })} className={`${CELL_INPUT} text-sm`} />
+          </>
+        ) : (
+          <button type="button" onClick={startEdit} aria-label={`แก้ set ${n}`} className={`col-span-3 grid h-11 grid-cols-[3.75rem_3.25rem_3rem] gap-1.5 text-center ${FOCUS_RING}`}>
+            <span className="self-center font-display text-xl">{toNumber(saved.actual_weight) ?? "BW"}</span>
+            <span className="self-center font-display text-xl">{saved.actual_reps}</span>
+            <span className="self-center text-sm text-muted">{num(saved.rpe) || "-"}</span>
+          </button>
+        )}
+
+        {editing ? (
+          <span className="flex flex-col gap-0.5">
+            <button type="button" onClick={submit} disabled={busy} aria-label={`บันทึกการแก้ set ${n}`} className={`flex h-[1.3rem] items-center justify-center rounded-sm bg-brand text-on-brand ${FOCUS_RING}`}>
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            <button type="button" onClick={() => setEditing(false)} aria-label="ยกเลิกการแก้" className={`flex h-[1.3rem] items-center justify-center rounded-sm bg-surface-2 ${FOCUS_RING}`}>
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={saved ? startEdit : submit}
+            disabled={busy}
+            aria-label={saved ? `set ${n} บันทึกแล้ว แตะเพื่อแก้` : `บันทึก set ${n}`}
+            aria-pressed={Boolean(saved)}
+            className={`flex h-11 items-center justify-center rounded-sm border transition-colors duration-150 ${FOCUS_RING} ${
+              saved ? "border-done bg-done text-on-brand" : "border-line-strong hover:border-brand"
+            }`}
+          >
+            {busy ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Check className={`h-5 w-5 ${saved ? "" : "text-subtle"}`} aria-hidden="true" />}
+          </button>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="px-1 pb-1 text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </li>
+  );
+}
+
+// item = ท่าตามโปรแกรม (program_exercise) หรือ null ถ้าเป็นท่าที่เพิ่มเอง
+export default function ExerciseCard({ exercise, exerciseId, item, sets, previousSets, sessionId, onSession, onReload, onRest }) {
+  const [extraRows, setExtraRows] = useState(0);
+  const target = {
+    sets: item?.target_sets ?? 3,
+    reps: item ? `${item.rep_min}–${item.rep_max}` : "ครั้ง",
+    weight: item?.target_weight ?? null,
+    rest: item?.target_rest_seconds ?? 90,
+  };
+  const savedSorted = [...sets].sort((x, y) => x.set_number - y.set_number || x.set_log_id - y.set_log_id);
+  const maxSaved = Math.max(0, ...sets.map((s) => s.set_number));
+  const pending = Math.max(target.sets - sets.length, 0) + extraRows;
+  const done = sets.length;
+
+  async function save(payload, saved) {
+    if (saved) {
+      onSession(await patchSet(sessionId, saved.set_log_id, payload));
+      return;
+    }
+    const setNumber = nextSetNumber(sets); // สูงสุด + 1 (ห้ามใช้จำนวน set + 1)
+    try {
+      onSession(
+        await addSets(sessionId, [
+          { exercise_id: exerciseId, program_exercise_id: item?.program_exercise_id ?? null, set_number: setNumber, ...payload },
+        ]),
+      );
+      if (extraRows > 0 && sets.length + 1 > target.sets) setExtraRows(extraRows - 1);
+      onRest(target.rest);
+    } catch (err) {
+      if (err.status === 409) {
+        await onReload();
+        throw new Error(`set ที่ ${setNumber} ของท่านี้มีอยู่แล้ว — โหลดใหม่ให้แล้ว`, { cause: err });
+      }
+      throw err;
+    }
+  }
+
+  async function remove(saved) {
+    await deleteSet(sessionId, saved.set_log_id); // 204
+    await onReload();
+  }
+
+  // แถวที่บันทึกแล้ว (เรียงตามเลข set) ตามด้วยแถวว่างจนครบเป้า + แถวที่กดเพิ่ม
+  const rowsList = [
+    ...savedSorted.map((saved) => ({ key: `s${saved.set_log_id}`, n: saved.set_number, saved })),
+    ...Array.from({ length: pending }, (_, i) => ({ key: `p${i}`, n: maxSaved + i + 1, saved: null })),
+  ];
+
+  return (
+    <li className="space-y-2 rounded-sm bg-surface p-3">
+      <div className="flex items-start justify-between gap-3 px-1">
+        <div className="min-w-0">
+          <h2 className="text-lg font-medium leading-snug">{exercise?.exercise_name ?? `ท่า #${exerciseId}`}</h2>
+          <p className="text-sm text-muted">
+            {[muscleLabel(exercise?.muscle_group), item ? `เป้า ${target.sets}×${target.reps}` : "เพิ่มเอง"].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+        <p className={`shrink-0 font-display text-2xl leading-none ${done >= target.sets ? "text-done" : "text-subtle"}`} aria-label={`ทำแล้ว ${done} จาก ${target.sets} set`}>
+          {done}/{target.sets}
+        </p>
+      </div>
+
+      <div className={`${GRID} px-0 text-[11px] tracking-wider text-subtle`} aria-hidden="true">
+        <span className="text-center">SET</span>
+        <span>ครั้งก่อน</span>
+        <span className="text-center">KG</span>
+        <span className="text-center">REPS</span>
+        <span className="text-center">RPE</span>
+        <span className="text-center">✓</span>
+      </div>
+
+      <ol className="space-y-1">
+        {rowsList.map((r, i) => (
+          <SetRow key={r.key} n={r.n} saved={r.saved} previous={previousSets[i] ?? null} target={target} onSave={save} onDelete={remove} />
+        ))}
+      </ol>
+
+      <div className="grid grid-cols-[1fr_auto] gap-2 pt-1">
+        <button type="button" onClick={() => setExtraRows(extraRows + 1)} className={`flex min-h-11 items-center justify-center gap-1.5 rounded-sm bg-surface-2 text-sm font-medium hover:bg-line-strong ${FOCUS_RING}`}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          เพิ่ม set
+        </button>
+        <button type="button" onClick={() => onRest(target.rest)} aria-label={`เริ่มจับเวลาพัก ${formatRest(target.rest)}`} className={`flex min-h-11 items-center gap-1.5 rounded-sm bg-surface-2 px-4 text-sm hover:bg-line-strong ${FOCUS_RING}`}>
+          <Timer className="h-4 w-4" aria-hidden="true" />
+          {Math.floor(target.rest / 60)}:{String(target.rest % 60).padStart(2, "0")}
+        </button>
+      </div>
+    </li>
+  );
+}

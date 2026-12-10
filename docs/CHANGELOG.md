@@ -1,5 +1,105 @@
 # Changelog
 
+## 2026-12-10 — Frontend uses the real login (persons 2+3)
+
+Follows FRONTEND_SHARED.md §5.0. `api/client.js` sends `Authorization: Bearer
+<token>` on every request; any 401 (except `/auth/login`) clears the stored
+session and goes to `/login`. `api/auth.js` is now `login(username, password)`
+and `getMe()`. `lib/auth.js` stores `{token, user_id, username, name}` and
+clears the setup draft when the account changes. The Login page takes a
+username and password only (no register, no demo fallback). After login it
+calls `GET /profile`: 404 goes to `/setup`, 200 goes to `/`. The top bar and
+Settings show the account name. `docs/team/AUTH_REQUEST.md` is superseded.
+Lint and build pass.
+
+## 2026-12-10 — Login gate, one-question setup wizard and new logger (persons 2+3 merged)
+
+At the user's request the frontend work of persons 2 and 3 is now one flow,
+designed with the ui-ux-pro-max skill guidance (progress bar, back/skip on
+every step, numeric keyboards, prefilled previous values, loading/success
+states) while keeping the agreed sport v2 colours and fonts (`index.css`
+unchanged). **Login:** every page needs a browser session (`lib/auth.js`,
+`localStorage`); `/login` calls `POST /auth/login|register`, which the backend
+does not have yet, so it shows "ระบบบัญชียังไม่เปิดใช้" and a demo-account
+button; the proposed contract for person 1 is `docs/team/AUTH_REQUEST.md`.
+Register → `/setup`. **Setup wizard** (`pages/Setup.jsx`,
+`components/setup/*`): one question per screen — nickname, gender, birth year,
+height, weight, 5 levels, location (gym / home with / without equipment →
+preset equipment), equipment, 5 goals, focus (≤3), days, minutes, split style,
+stretch (only with Yoga Mat), Squat/Bench records chosen by equipment — then
+PATCH `/profile` (incl. name/gender/birth_date/height_cm), PATCH
+`/user-equipment` (diff only), POST `/body-measurements` (only when the weight
+changed), preview with `focus`/`stretch`/`records`, a "YOUR PLAN" card, an
+adjust screen (day type, reshuffle) and POST `/programs`. Body type, body fat
+and target weight are not asked (FRONTEND_SHARED §7 says not to).
+`/programs/new` reuses the program steps. Dashboard redirects to `/setup` when
+there is no profile. New `/settings` (summary, weigh-in, redo setup, logout);
+`/onboarding` redirects there. **Logger** (full screen): opening it from START
+creates the session at once (guarded against StrictMode double effects,
+`sessionId` put in the URL); per exercise a SET / ครั้งก่อน / KG / REPS / RPE / ✓
+table, ✓ with empty cells uses the previous session's values, tap a saved row
+to edit (PATCH) or delete (204), "+ เพิ่ม set", rest bar (+15 s), add
+exercises from the eligible library (ad hoc sets, `program_exercise_id` null),
+"เสร็จ" (empty session → keep or discard), "ทิ้งการฝึกนี้" with confirmation.
+`pages/Onboarding.jsx` and `pages/NewProgram.jsx` are no longer routed but were
+left in place for the team to decide. `lib/labels.js` gained the new
+levels/goals and focus suffixes; ProgramView got the keyed-reset fix.
+Checks actually run on person 3's machine (backend restarted after pulling
+c175f75): `npm run lint` 0 warnings/errors; `npm run build` passed; headless
+Chrome (390 px) clicked the whole flow and passed 27/27 — login redirect,
+register → no-API message → demo → wizard; the write requests of the wizard
+(profile, equipment, weight, save program) were intercepted and their bodies
+checked so the demo database was not changed, while preview and the logger
+used the real backend: one session per START, previous-session column,
+✓ with empty cells, rest bar, edit, delete then max+1, ad hoc exercise,
+reload without duplicate, finish, empty-finish discard, logout, no console
+errors. A rapid-tap bug in the −/+ buttons was found and fixed. Test sessions
+were deleted; session 9 (2026-12-10 00:10, no sets) was not created by these
+tests as far as known and was left for the user. Not yet clicked by a person.
+
+## 2026-12-10 — Workout Logger, History, demo data and demo script (person 3)
+
+New `src/api/sessions.js` (the 8 session routes), `src/lib/workoutLog.js`
+(set form parsing: empty field = not sent/null, never 0; numbers sent as JSON
+numbers; next `set_number` = max + 1; PATCH sends only changed fields; volume,
+duration, time helpers), `components/SetFields.jsx` and
+`components/SetLogList.jsx` (logged sets with edit and inline-confirmed delete).
+Pages: **Logger** `/logger?programId=&day=&sessionId=` shows only that day's
+exercises with targets (`target_weight` null → "ครั้งแรก — เลือกน้ำหนักเอง");
+START sends `POST /sessions` with local `localDate()`/`localDateTime()` and
+puts `sessionId` in the URL so a refresh reloads instead of creating a second
+session; each exercise card has its saved sets, X/target count, an input row
+prefilled from the previous set, a rest countdown after each save
+(`sticky bottom-20`), 409 → "set ที่ X ของท่านี้มีอยู่แล้ว" and reload;
+"จบการฝึก" PATCHes `end_time` and opens the detail page. Logging without a
+program is not supported (the page says so). **History** `/history` lists
+sessions with program name and time/duration, with loading, error and empty
+states. **SessionDetail** `/history/:sessionId` groups sets by exercise, shows
+set count, volume (weighted sets only, labelled) and duration, edits/deletes
+sets, "ฝึกต่อ" back to the logger, and deletes the session only after a
+`<dialog>` ("ลบถาวร กู้คืนไม่ได้") with `?confirm=true`. Person 2's pages,
+`App.jsx`, `index.css`, `backend/` and SQL files were not changed.
+Demo: program 1 was generated (`split: auto`) and saved through the API, and
+`docs/demo/seed_demo_sessions.mjs` (API only, refuses to duplicate) created
+simulated sessions 2–6 (75 sets, +2 kg in the second round); documented in
+`docs/demo/DEMO_DATA.md`, with `DEMO_SCRIPT.md`, `SLIDES.md` (focus on
+`workout_sessions`, `set_logs` and the Session API) and backup screenshots in
+`docs/demo/screenshots/`.
+Checks actually run on person 3's machine against the real backend at
+127.0.0.1:8000 through the Vite proxy: `npm run build` passed; `npm run lint`
+0 errors (1 existing warning in `ProgramView.jsx`); a Node script using the
+real `api/*.js` and `lib/workoutLog.js` passed 19/19 (local times without
+offset, empty weight stored as null, 409 duplicate, 422 string weight, 422
+delete without confirm, partial PATCH, 204 deletes, max+1 after deleting a
+middle set, end_time); headless Chrome driven through DevTools clicked the
+pages and passed 21/21 (START creates exactly one session, reload creates no
+duplicate, prefill, rest timer, Thai validation, edit, delete set then next
+number 3, finish → detail, dialog cancel keeps the session, confirm deletes
+it, NOT FOUND page, 409 message with reload, empty history via an intercepted
+empty response, no console errors). All test sessions (1, 7, 8) were deleted
+through the API. MySQL was not queried directly (data checked through GET
+routes). Not yet tested by a person clicking in a browser.
+
 ## 2026-12-10 — Delete programs, add/remove exercises in saved programs
 
 No schema change. `backend/programs.py`: `DELETE /programs/{id}?confirm=true`

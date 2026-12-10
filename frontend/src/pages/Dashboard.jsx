@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { ArrowRight, LoaderCircle } from "lucide-react";
 import { api } from "../api/client";
 import { getProfile } from "../api/profile";
@@ -162,21 +162,8 @@ export default function Dashboard() {
 
   const { profile, programs, sessions, current, detail } = state;
 
-  // ยังไม่มี profile → ชวนเริ่มต้นใช้งานก่อน
-  if (!profile.error && profile.data === null) {
-    return (
-      <div className="space-y-6">
-        <section className="space-y-3">
-          <p className="text-sm font-medium text-brand">ยินดีต้อนรับ</p>
-          <h1 className="font-display text-7xl leading-[0.9] origin-bottom-left -skew-x-[8deg]">
-            LET&apos;S GO<span className="text-brand">.</span>
-          </h1>
-          <p className="text-muted">ตอบ 3 ขั้นสั้น ๆ เรื่องระดับ เป้าหมาย เวลา และอุปกรณ์ แล้วระบบจะจัดตารางฝึกให้</p>
-        </section>
-        <StartLink to="/onboarding" label="เริ่มตั้งค่า" />
-      </div>
-    );
-  }
+  // ยังไม่มี profile → ต้องตั้งค่าให้ครบก่อนถึงจะจัดโปรแกรมได้
+  if (!profile.error && profile.data === null) return <Navigate to="/setup" replace />;
 
   const { next, weekDone, goal, lastSession } = view;
   const p = profile.data;
@@ -282,7 +269,7 @@ export default function Dashboard() {
               {p.days_per_week} วัน × {p.minutes_per_session} นาที ·{" "}
               {LOCATION_LABELS[p.workout_location] ?? p.workout_location}
             </span>
-            <Link to="/onboarding" className={`inline-flex min-h-11 items-center text-sm text-brand hover:text-brand-hover ${FOCUS_RING}`}>
+            <Link to="/settings" className={`inline-flex min-h-11 items-center text-sm text-brand hover:text-brand-hover ${FOCUS_RING}`}>
               แก้ไข
             </Link>
           </p>

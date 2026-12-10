@@ -52,8 +52,13 @@ function ExerciseCard({ item, exercise }) {
   );
 }
 
+// key = programId → เปลี่ยนโปรแกรมแล้ว state เริ่มใหม่ทั้งหมด
 export default function ProgramView() {
   const { programId } = useParams();
+  return <ProgramViewContent key={programId} programId={programId} />;
+}
+
+function ProgramViewContent({ programId }) {
   const [program, setProgram] = useState(null);
   const [exercises, setExercises] = useState([]);
   const [notFound, setNotFound] = useState(false);
@@ -62,10 +67,6 @@ export default function ProgramView() {
 
   useEffect(() => {
     let cancelled = false;
-    setProgram(null);
-    setNotFound(false);
-    setError("");
-    setSelectedDay(null);
     Promise.all([getProgram(programId), getExercises()])
       .then(([loadedProgram, allExercises]) => {
         if (cancelled) return;
