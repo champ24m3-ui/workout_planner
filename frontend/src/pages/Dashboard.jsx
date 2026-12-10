@@ -8,6 +8,8 @@ import { getExercises } from "../api/equipment";
 import { programDayLabels } from "../lib/dayTypes";
 import { formatDate, localDate } from "../lib/format";
 import { focusLabel, LEVEL_LABELS, LOCATION_LABELS, muscleLabel } from "../lib/labels";
+import { listWeights } from "../api/body";
+import WeightTrend from "../components/WeightTrend";
 
 // GET /sessions — ไฟล์ api/sessions.js เป็นของคนที่ 3 จึงเรียกผ่าน api() ตรง ๆ
 const getSessions = () => api("/sessions");
@@ -89,7 +91,7 @@ export default function Dashboard() {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const [profile, programs, sessions, exercises] = await Promise.all([
+      const [profile, programs, sessions, exercises, weights] = await Promise.all([
         settle(
           getProfile().catch((err) => {
             if (err.status === 404) return null; // ยังไม่มี profile
@@ -99,11 +101,12 @@ export default function Dashboard() {
         settle(getPrograms()),
         settle(getSessions()),
         settle(getExercises()),
+        settle(listWeights()),
       ]);
       // โปรแกรมปัจจุบัน = ตัวแรกที่ ACTIVE (รายการเรียงใหม่สุดก่อน) → โหลดท่าของมัน
       const current = programs.data?.find((p) => p.status?.toUpperCase() === "ACTIVE") ?? null;
       const detail = current ? await settle(getProgram(current.program_id)) : { data: null, error: null };
-      if (!cancelled) setState({ profile, programs, sessions, exercises, current, detail });
+      if (!cancelled) setState({ profile, programs, sessions, exercises, current, detail, weights });
     }
     load();
     return () => {
@@ -160,7 +163,7 @@ export default function Dashboard() {
     );
   }
 
-  const { profile, programs, sessions, current, detail } = state;
+  const { profile, programs, sessions, current, detail, weights } = state;
 
   // ยังไม่มี profile → ต้องตั้งค่าให้ครบก่อนถึงจะจัดโปรแกรมได้
   if (!profile.error && profile.data === null) return <Navigate to="/setup" replace />;
@@ -241,6 +244,8 @@ export default function Dashboard() {
           <StartLink to="/programs/new" label="สร้างโปรแกรมใหม่" />
         </section>
       )}
+
+      {weights.error ? <SectionError message={weights.error.message} /> : <WeightTrend weights={weights.data} />}
 
       <section className="space-y-1.5 border-t border-line pt-4">
         <p className="text-xs font-medium text-subtle">ฝึกล่าสุด</p>

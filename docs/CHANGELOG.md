@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-10 — Weight trend card on the home page
+
+Frontend only (`GET /body-measurements`), modelled on a smart-scale app
+screenshot but in the app's colours. New `components/WeightTrend.jsx` below
+START on the Dashboard shows a large weight (decimals smaller,
+"65.95 kg"), its date and time, and the change from the previous weigh-in
+("ลดลง 0.1 kg จากครั้งก่อน (2 วันก่อน)", or "วันเดียวกัน"). Below that is a
+chart of the last 8 weigh-ins, one per step: a 2px brand line, a dot per
+weigh-in, a fading brand gradient, solid hairline grid, y labels on the
+right, and a d/M label under each dot (the time when it is the same day as the
+previous dot). Tapping or hovering a dot puts its value, date and change in
+the big number ("ค่าที่เลือก"); leaving with the mouse goes back to the
+latest; arrow keys and Esc do the same. "บันทึก ›" opens Settings. With 1
+weigh-in only the number shows; with none there is a short prompt. The
+width-measuring hook moved to `lib/useWidth.js`, shared with the Settings
+chart. Checks: lint 0 warnings; build passes; headless Chrome passed 9/9 on
+ping's real data and intercepted mock data (8 points as in the example, 1 and
+0 entries; nothing written to the DB), including mouse, touch, keyboard, and
+the Settings chart still drawing.
+
 ## 2026-12-10 — Logger: RPE picker sheet
 
 The RPE text box in a set row is now a button that opens

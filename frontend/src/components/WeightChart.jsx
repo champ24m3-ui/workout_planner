@@ -1,6 +1,7 @@
 // กราฟน้ำหนักตัว (GET /body-measurements) — เส้นเดียว สีแบรนด์ แกน y ตัวเลขกลม ๆ
 // ชี้/แตะ/ลูกศร = เส้นแนวตั้ง + ค่า ณ จุดนั้น · มีตารางให้เปิดดูทุกค่า
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useWidth } from "../lib/useWidth";
 import { parseLocalDateTime } from "../lib/workoutLog";
 import { toNumber } from "../lib/format";
 import { FOCUS_RING } from "../lib/ui";
@@ -22,20 +23,6 @@ function yTicks(min, max) {
   const ticks = [];
   for (let v = lo; v <= hi + 1e-9; v += step) ticks.push(Number(v.toFixed(2)));
   return ticks;
-}
-
-// ความกว้างจริงของกล่อง (ตัวหนังสือในกราฟไม่ยืดตามจอ)
-// callback ref: เริ่มวัดตอนกล่องโผล่จริง (เช่นเพิ่งบันทึกน้ำหนักครั้งที่ 2)
-function useWidth() {
-  const [el, setEl] = useState(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    if (!el) return undefined;
-    const ro = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [el]);
-  return [setEl, width];
 }
 
 export default function WeightChart({ weights }) {
