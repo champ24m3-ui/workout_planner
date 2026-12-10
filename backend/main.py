@@ -20,6 +20,7 @@ from backend.generate_api import router as generate_router
 from backend.profile import router as profile_router
 from backend.programs import router as programs_router
 from backend.sessions import router as sessions_router
+from backend.suggestions import router as suggestions_router
 
 
 class HealthResponse(BaseModel):
@@ -47,7 +48,7 @@ def create_app() -> FastAPI:
     # Only adds the "Authorize" button in /docs; the real check is current_user_id().
     bearer = [Depends(HTTPBearer(auto_error=False))]
     for router in (profile_router, body_router, equipment_router, generate_router,
-                   programs_router, sessions_router):
+                   programs_router, sessions_router, suggestions_router):
         application.include_router(router, dependencies=bearer)
 
     @application.get("/health", response_model=HealthResponse)
