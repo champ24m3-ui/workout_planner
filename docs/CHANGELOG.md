@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-10 — Preference picker: muscle categories
+
+`ExercisePicker` has a row of muscle chips (ทุกส่วน, อก, หลัง, ไหล่, …, each
+with a count). The row scrolls sideways and stays pinned with the search box.
+The ทั้งหมด / ชอบ / ไม่เอา filter moved above the pinned area. A note says the
+list only shows exercises for the user's equipment, without stretches. This
+answers "why only 92": the DB has 301 exercises (37 stretches), and Bodyweight +
+Dumbbell give 92 non-stretch exercises; ping's 10 items of equipment give 231.
+Checks: lint 0 warnings; build passes.
+
 ## 2026-12-10 — Setup asks for favorite / excluded exercises; preferences page redesign
 
 Setup (both `/setup` and `/programs/new`) has a last question before the

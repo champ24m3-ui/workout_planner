@@ -66,14 +66,21 @@ function Row({ exercise, type, busy, disabled, onToggle }) {
 export default function ExercisePicker({ exercises, prefs, onToggle, pending = null, stickyTop = "top-0" }) {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
+  const [muscle, setMuscle] = useState("all");
 
   const counts = { all: exercises.length, favorite: 0, excluded: 0 };
   for (const e of exercises) if (prefs[e.exercise_id]) counts[prefs[e.exercise_id]] += 1;
 
   const text = query.trim().toLowerCase();
-  const shown = exercises.filter(
+  // ผ่านตัวกรองสถานะ + คำค้นแล้ว → นับต่อส่วน (ตัวเลขบนปุ่มหมวด) แล้วค่อยกรองตามส่วน
+  const matching = exercises.filter(
     (e) => (filter === "all" || prefs[e.exercise_id] === filter) && (!text || e.exercise_name.toLowerCase().includes(text)),
   );
+  const perMuscle = {};
+  for (const e of exercises) perMuscle[e.muscle_group ?? "-"] ??= 0;
+  for (const e of matching) perMuscle[e.muscle_group ?? "-"] += 1;
+  const muscles = Object.keys(perMuscle).sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+  const shown = muscle === "all" ? matching : matching.filter((e) => (e.muscle_group ?? "-") === muscle);
   const groups = {};
   for (const e of shown) (groups[e.muscle_group ?? "-"] ??= []).push(e);
   const names = Object.keys(groups).sort((a, b) => order(a) - order(b) || a.localeCompare(b));
@@ -81,8 +88,25 @@ export default function ExercisePicker({ exercises, prefs, onToggle, pending = n
 
   return (
     <div>
-      {/* ค้นหา + ตัวกรองค้างไว้ด้านบนตอนเลื่อน */}
-      <div className={`sticky ${stickyTop} z-[5] -mx-1 space-y-3 bg-ink/95 px-1 pb-3 pt-1 backdrop-blur`}>
+      <div role="group" aria-label="แสดงท่า" className="grid grid-cols-3 gap-1 rounded-sm bg-surface p-1">
+        {FILTERS.map((f) => (
+          <button
+            key={f.value}
+            type="button"
+            onClick={() => setFilter(f.value)}
+            aria-pressed={filter === f.value}
+            className={`min-h-11 rounded-sm text-sm font-semibold transition-colors duration-150 ${FOCUS_RING} ${
+              filter === f.value ? "bg-surface-2 text-fg" : "text-muted hover:text-fg"
+            }`}
+          >
+            {f.label} <span className="tabular-nums text-subtle">{counts[f.value]}</span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-subtle">แสดงเฉพาะท่าที่ใช้อุปกรณ์ที่คุณมี (ไม่รวมท่ายืดเหยียด)</p>
+
+      {/* ค้นหา + หมวดค้างไว้ด้านบนตอนเลื่อน */}
+      <div className={`sticky ${stickyTop} z-[5] -mx-1 mt-3 space-y-3 bg-ink/95 px-1 pb-3 pt-1 backdrop-blur`}>
         <div className="relative">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" aria-hidden="true" />
           <input
@@ -105,20 +129,29 @@ export default function ExercisePicker({ exercises, prefs, onToggle, pending = n
             </button>
           )}
         </div>
-        <div role="group" aria-label="แสดงท่า" className="grid grid-cols-3 gap-1 rounded-sm bg-surface p-1">
-          {FILTERS.map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              onClick={() => setFilter(f.value)}
-              aria-pressed={filter === f.value}
-              className={`min-h-11 rounded-sm text-sm font-semibold transition-colors duration-150 ${FOCUS_RING} ${
-                filter === f.value ? "bg-surface-2 text-fg" : "text-muted hover:text-fg"
-              }`}
-            >
-              {f.label} <span className="tabular-nums text-subtle">{counts[f.value]}</span>
-            </button>
-          ))}
+        {/* หมวดตามส่วนของร่างกาย: แถวเดียวเลื่อนซ้าย-ขวาได้ ไม่กินที่ตอนค้างด้านบน */}
+        <div className="relative -mx-1">
+          <div role="group" aria-label="ส่วนของร่างกาย" className="flex snap-x gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {["all", ...muscles].map((m) => {
+              const active = muscle === m;
+              const count = m === "all" ? matching.length : perMuscle[m];
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMuscle(m)}
+                  aria-pressed={active}
+                  className={`inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition-colors duration-150 ${FOCUS_RING} ${
+                    active ? "border-brand bg-brand text-on-brand" : "border-line-strong text-muted hover:text-fg"
+                  }`}
+                >
+                  {m === "all" ? "ทุกส่วน" : muscleLabel(m) ?? m}
+                  <span className={`tabular-nums ${active ? "" : "text-subtle"}`}>{count}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-ink" aria-hidden="true" />
         </div>
       </div>
 
@@ -133,6 +166,8 @@ export default function ExercisePicker({ exercises, prefs, onToggle, pending = n
               <p>ไม่พบท่าที่ชื่อมี “{query.trim()}”</p>
               <p className="mt-1 text-sm">ลองพิมพ์คำสั้นลง เช่น Squat หรือ Curl</p>
             </>
+          ) : muscle !== "all" && perMuscle[muscle] === 0 && filter !== "all" ? (
+            <p>ส่วน{muscleLabel(muscle) ?? muscle}ยังไม่มีท่าใน “{FILTERS.find((f) => f.value === filter).label}”</p>
           ) : filter === "favorite" ? (
             <p>ยังไม่มีท่าที่ชอบ กด “ชอบ” ที่ท่าในแท็บทั้งหมด</p>
           ) : filter === "excluded" ? (
@@ -146,7 +181,7 @@ export default function ExercisePicker({ exercises, prefs, onToggle, pending = n
       <div className="space-y-6">
         {names.map((group) => (
           <section key={group} aria-labelledby={`muscle-${group}`}>
-            <h3 id={`muscle-${group}`} className="mb-1 flex items-baseline gap-2 text-xs font-bold tracking-widest text-subtle">
+            <h3 id={`muscle-${group}`} className={`${muscle === "all" ? "" : "sr-only"} mb-1 flex items-baseline gap-2 text-xs font-bold tracking-widest text-subtle`}>
               {muscleLabel(group) ?? group}
               <span className="font-normal">{groups[group].length}</span>
             </h3>
