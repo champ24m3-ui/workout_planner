@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ChevronRight, LoaderCircle } from "lucide-react";
-import { getPrograms } from "../api/programs";
-import { listSessions } from "../api/sessions";
+import { getProgram, getPrograms } from "../api/programs";
+import { getSession, listSessions } from "../api/sessions";
+import { sessionDayName } from "../lib/dayTypes";
 import { sessionTimeText } from "../lib/workoutLog";
 
 const FOCUS_RING =
@@ -33,6 +34,28 @@ export default function History() {
       cancelled = true;
     };
   }, []);
+
+  // ชื่อวันที่เล่น ("Upper") ต้องดูจากเซ็ตของแต่ละครั้ง → โหลดรายละเอียดทีหลัง ระหว่างนั้น/ถ้าพังใช้ชื่อโปรแกรมไปก่อน
+  const [dayNames, setDayNames] = useState({}); // session_id → "Upper"
+  useEffect(() => {
+    const sessions = state?.sessions?.filter((s) => s.program_id !== null);
+    if (!sessions?.length) return undefined;
+    let cancelled = false;
+    const programs = new Map();
+    const programOf = (id) => {
+      if (!programs.has(id)) programs.set(id, getProgram(id).catch(() => null));
+      return programs.get(id);
+    };
+    Promise.all(
+      sessions.map(async (s) => {
+        const [detail, program] = await Promise.all([getSession(s.session_id).catch(() => null), programOf(s.program_id)]);
+        return [s.session_id, detail && sessionDayName(detail, program)];
+      }),
+    ).then((pairs) => !cancelled && setDayNames(Object.fromEntries(pairs.filter(([, name]) => name))));
+    return () => {
+      cancelled = true;
+    };
+  }, [state]);
 
   const programNames = useMemo(
     () => new Map((state?.programs ?? []).map((p) => [p.program_id, p.program_name])),
@@ -100,8 +123,8 @@ export default function History() {
             const { day, month, year } = dateParts(session.session_date);
             const programName =
               session.program_id === null
-                ? "ฝึกแบบไม่ผูกโปรแกรม"
-                : programNames.get(session.program_id) ?? `โปรแกรม #${session.program_id}`;
+                ? "ฝึกอิสระ"
+                : dayNames[session.session_id] ?? programNames.get(session.program_id) ?? `โปรแกรม #${session.program_id}`;
             return (
               <li key={session.session_id}>
                 <Link

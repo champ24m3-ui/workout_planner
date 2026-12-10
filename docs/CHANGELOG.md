@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-10 — History: show the day trained ("Upper") instead of the program name
+
+Each History row now shows the short name of the day that was trained
+("Upper", "Lower", "Push", "Pull", "Legs", "Full Body") instead of the long
+program name ("Upper/Lower/Upper 3 วัน/สัปดาห์"). Sessions only store
+`program_id`, so the page loads each session's sets and its program
+(`GET /sessions/{id}`, `GET /programs/{id}`, one request per program) and takes
+the `day_order` of the first planned set, the same rule as SessionDetail.
+The program name shows while that loads, if the program type is not a
+generated split, or if the session has no planned sets. Sessions with no program
+now say "ฝึกอิสระ". New `programDayNames()` and `sessionDayName()` in
+`lib/dayTypes.js`. Frontend only. Checks: lint 0 warnings; build passes;
+headless Chrome as ping: all 4 rows match the days worked out separately from
+the API (Upper, Upper, Lower, Upper).
+
 ## 2026-12-10 — Settings: edit one item at a time; setup days as a week bar
 
 Settings rows (ระดับ, เป้าหมาย, ตาราง, สถานที่, ส่วนสูง / อายุ) are now buttons.
