@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-10 — Edit the draft program before saving
+
+Frontend only (FRONTEND_SHARED §7, option 1; no backend change). In the
+`PlanBuilder` review screen each exercise has a delete button, hidden when
+the day has only one exercise left. "+ เพิ่มท่า" opens the existing
+`AddExerciseSheet` with `GET /exercises/eligible`, searchable by name or
+muscle group. A new exercise copies sets, reps, RPE and rest from the last
+exercise of the same kind on that day, with `target_weight: null`. Normal
+exercises go before the stretch cooldown and stretches go at the end, so a
+new curl does not get the stretch's 2×1. `exercise_order` is renumbered
+1, 2, 3, … per day after every edit and again before `POST /programs`; the
+body keeps exactly the preview's keys. After a manual edit, "สุ่มใหม่" or a
+day-type change asks before replacing the draft, and cancel keeps it.
+Checks: lint 0 warnings; build passes; headless Chrome as `ping` passed 7/7
+(remove and renumber, add via search, last exercise cannot be removed,
+confirm/cancel for shuffle and day type, regenerate without asking when
+unedited, real save with orders 1..n per day accepted with 201). The test
+programs (3, 4) were deleted. The local backend needed a restart to serve
+8ab169d's program routes.
+
 ## 2026-12-10 — Active workout bar: built, tested and fixed
 
 Checked person 1's `feat/active-workout-bar`. `npm run lint` found one
