@@ -11,6 +11,7 @@ import { LEVEL_LABELS, focusLabel } from "../../lib/labels";
 import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "../../lib/ui";
 import { ErrorBox } from "../Feedback";
 import AddExerciseSheet from "../logger/AddExerciseSheet";
+import ConfirmDialog from "../ConfirmDialog";
 
 const YOGA_MAT = 9;
 
@@ -58,31 +59,6 @@ function renumber(exercises) {
       next[e.day_order] = (next[e.day_order] ?? 0) + 1;
       return { ...e, exercise_order: next[e.day_order] };
     });
-}
-
-// ถามก่อนทำสิ่งที่ทับของที่แก้เอง
-function ConfirmDialog({ dialogRef, title, body, confirmLabel, onConfirm }) {
-  return (
-    <dialog ref={dialogRef} className="m-auto w-[min(24rem,calc(100%-2rem))] rounded-sm border border-line-strong bg-surface p-5 text-fg backdrop:bg-ink/80">
-      <h2 className="text-lg font-bold">{title}</h2>
-      <p className="mt-2 text-muted">{body}</p>
-      <div className="mt-5 grid grid-cols-2 gap-2">
-        <button type="button" autoFocus onClick={() => dialogRef.current?.close()} className={BTN_SECONDARY}>
-          ยกเลิก
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            dialogRef.current?.close();
-            onConfirm();
-          }}
-          className={BTN_PRIMARY}
-        >
-          {confirmLabel}
-        </button>
-      </div>
-    </dialog>
-  );
 }
 
 function DayPlan({ items, exerciseMap, onRemove }) {
@@ -389,7 +365,10 @@ export default function PlanBuilder({ mode, answers, lifts, boot, onBack, onDone
         title="สร้างตารางใหม่?"
         body="ท่าที่ลบ/เพิ่มเองจะหายไป"
         confirmLabel="สร้างใหม่"
-        onConfirm={() => regenerate(pendingDays)}
+        onConfirm={() => {
+          confirmRef.current?.close();
+          regenerate(pendingDays);
+        }}
       />
     </main>
   );

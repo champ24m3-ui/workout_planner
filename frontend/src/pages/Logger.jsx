@@ -277,8 +277,12 @@ function LoggerPage() {
     return (
       <main className="mx-auto max-w-md space-y-4 px-6 py-10">
         <ErrorBox>{loadError}</ErrorBox>
-        <Link to={`/programs/${programId}`} className={`${BTN_SECONDARY} w-full`}>
-          กลับไปตารางฝึก
+        {/* โปรแกรมถูกลบระหว่างฝึก: session ยังอยู่ → จบ/ทิ้งได้จากแถบลอยที่หน้าหลัก */}
+        {base?.error && session && !session.end_time && (
+          <p className="text-sm text-muted">workout นี้ยังไม่จบ — กด ✕ ที่แถบด้านล่างของหน้าหลักเพื่อจบหรือทิ้ง</p>
+        )}
+        <Link to={base?.error ? "/" : `/programs/${programId}`} className={`${BTN_SECONDARY} w-full`}>
+          {base?.error ? "กลับหน้าหลัก" : "กลับไปตารางฝึก"}
         </Link>
       </main>
     );

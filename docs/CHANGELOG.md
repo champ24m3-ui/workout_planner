@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-10 — Edit and delete saved programs (ProgramView)
+
+Frontend for 8ab169d (FRONTEND_SHARED §5 and §7, option 2). `api/programs.js`
+adds `addProgramExercise` (POST, no `exercise_order`), `removeProgramExercise`
+(DELETE, whole program back) and `deleteProgram` (`?confirm=true`, 204).
+ProgramView: each exercise has a delete button (dialog "ประวัติการฝึกของท่านี้
+ยังอยู่"), each day has "+ เพิ่มท่า" (eligible list, same sheet as the logger)
+that copies sets, reps, RPE and rest from an exercise of the same kind that
+day (RPE sent as a JSON number, `target_weight: null`), and there is
+"ลบโปรแกรม" (dialog "ลบโปรแกรมนี้? ประวัติการฝึกจะยังอยู่") back to `/programs`.
+Responses replace state, and backend `detail` (409/422/404) is shown as is.
+New shared `components/ConfirmDialog.jsx`, also used by PlanBuilder. Logger:
+when the program of an open workout was deleted, the error page links home,
+where the floating bar can finish or discard it. Checks: lint 0 warnings;
+build passes; headless Chrome as `ping` on throwaway programs passed 7/7
+(remove keeps the logged set in History with `program_exercise_id` null; add
+copies values; removing the last exercise shows the 409 text; delete program
+via dialog; the session stays in History with `program_id` null; an open
+workout of a deleted program does not crash and can be discarded). All test
+programs and sessions were deleted; ping's own program 2 was not touched.
+Note: the backend adds a new exercise at the end of the day, after any
+stretch cooldown.
+
 ## 2026-12-10 — Edit the draft program before saving
 
 Frontend only (FRONTEND_SHARED §7, option 1; no backend change). In the
