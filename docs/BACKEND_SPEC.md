@@ -198,6 +198,30 @@ rep_max and RPE ≥ 2 under target → +10%; reps > rep_max or RPE under target 
 +5%; otherwise keep. Rounded down to 0.5 kg, at least 0.5 kg change, capped at
 999.5. Exercises without weighted history are omitted. No schema change.
 
+### 2026-12-10 update — first-session loads for levels 1-2
+
+`PROFILE_SQL` in `generate_api.py` also reads `gender`, `birth_date`,
+`height_cm`, and the latest `body_measurements.weight_kg` through a correlated
+subquery. It is still one SELECT. `ELIGIBLE_SQL` also returns `equipment_id`.
+
+`generator.starting_weight()` fills `target_weight` for Beginner/Novice
+exercises that have no record:
+1. Effective body weight: full weight up to BMI 25, plus 25% of the rest.
+2. Multiply by the beginner male 1RM ratio for the muscle group and mechanics.
+3. Multiply by the equipment factor: dumbbell or kettlebell 0.4 per hand,
+   cable 0.8, Smith 0.9, barbell or machine 1.0.
+4. Multiply by sex: female, or gender not set, 0.6 for the upper body and 0.75
+   for legs.
+5. Multiply by age: under 18 0.8, 30–39 0.95, 40–49 0.9, 50–59 0.8, 60+ 0.7.
+6. Convert to the target reps/RPE with Epley, then multiply by 0.85.
+7. Round down: 1 kg for dumbbells, 2 kg for kettlebells, 2.5 kg otherwise.
+8. Below the empty bar (barbell or trap bar 20 kg, EZ bar 10 kg): None.
+   Other equipment starts at its smallest load.
+
+Core, Full Body, bodyweight and band exercises get None. Records still win,
+and levels 3-5 are unchanged. After the first logged session,
+`/suggestions` takes over. No schema change.
+
 ### 2026-12-10 update — exercise preferences (supersedes "Preferences API not implemented")
 
 `backend/preferences.py` on the existing `user_exercise_preferences` table:

@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-10 — Starting weights for beginners from body data
+
+For Beginner and Novice users, the generator now proposes a first-session
+`target_weight` for each exercise without a record. It uses body weight,
+height (BMI-capped effective weight), sex and age, with the formula agreed with
+person 1 (see BACKEND_SPEC "first-session loads"). The preview still runs three
+SELECTs: the latest body weight comes from a subquery inside the profile SELECT.
+Levels 3–5 and records are unchanged. Core, bodyweight, band and full-body
+exercises get no load, and neither do bar exercises whose load is under the
+empty bar. After the first logged session, the weight suggestions take over.
+
+Checks:
+- 110 unit tests pass. New tests cover the agreed example table, the
+  adjustments, the level and record rules, and `body_of`.
+- The real local MySQL was read only, nothing written. ping (Intermediate)
+  gets no loads, as agreed. ping's data run as Beginner gives loads for 9 of 15
+  exercises, for example Smith Machine Bench Press 17.5 kg and Dumbbell Bench
+  Press 8 kg.
+
+The proposal table had one hand-calculation error: the woman's Lat Pulldown is
+10 kg, not 12.5 kg.
+
 ## 2026-12-10 — History: show the day trained ("Upper") instead of the program name
 
 Each History row now shows the short name of the day that was trained

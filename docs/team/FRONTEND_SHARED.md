@@ -279,6 +279,8 @@ Set fields: `exercise_id` (ต้องมี), `program_exercise_id` (ใส่
    `start_time` ต้องเป็นวันเดียวกับ `session_date`
 3. **`target_weight = null`** หมายถึงยังไม่รู้น้ำหนักครั้งแรก แสดงว่า
    "ครั้งแรก — เลือกน้ำหนักเอง" ห้ามแสดงเป็น 0
+   (ใหม่ 2026-12-10) ระดับมือใหม่/เริ่มคล่อง generator ใส่น้ำหนักเริ่มต้นให้แล้วจากน้ำหนักตัว ส่วนสูง เพศ อายุ
+   ท่าท้อง/bodyweight/บาร์ที่เบากว่าแกนเปล่า ยังเป็น `null` · Dumbbell/Kettlebell = น้ำหนัก**ต่อข้าง**
 4. **set_number ซ้ำ = 409:** ท่าเดียวกันในโปรแกรม (`program_exercise_id` เดียวกัน)
    ห้ามมี `set_number` ซ้ำใน session เดียว เลข set ถัดไป = `set_number` สูงสุดที่มีอยู่ + 1 (**ห้ามใช้จำนวน set + 1** เพราะถ้าเคยลบ set กลาง ๆ จะได้เลขซ้ำ → 409)
 5. **Error format:** 422 อาจได้ `detail` เป็น array (`[{loc, msg, type}]`) หรือ object

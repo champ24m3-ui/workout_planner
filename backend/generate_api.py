@@ -5,6 +5,7 @@ the user saves the returned draft through the existing POST /programs, which
 inserts programs + program_exercises in one transaction.
 """
 
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request
@@ -40,10 +41,14 @@ class GenerateRequest(BaseModel):
     records: Annotated[list[LiftRecord], Field(max_length=10)] = []
 
 
-# 1) The settings the rules need, from user_profiles (one row per user).
+# 1) The settings the rules need, from user_profiles (one row per user), plus the latest
+#    body weight from body_measurements (correlated subquery) for first-session loads.
 PROFILE_SQL = text(
-    "SELECT fitness_level, primary_goal, days_per_week, minutes_per_session "
-    "FROM user_profiles WHERE user_id = :user_id"
+    "SELECT p.fitness_level, p.primary_goal, p.days_per_week, p.minutes_per_session, "
+    "p.gender, p.birth_date, p.height_cm, "
+    "(SELECT b.weight_kg FROM body_measurements b WHERE b.user_id = p.user_id "
+    " ORDER BY b.measured_at DESC, b.measurement_id DESC LIMIT 1) AS weight_kg "
+    "FROM user_profiles p WHERE p.user_id = :user_id"
 )
 
 # 2) Exercises the user can do: visible to them (system or their own),
@@ -51,7 +56,7 @@ PROFILE_SQL = text(
 #    in user_exercise_preferences. is_favorite = 1 when marked 'favorite'.
 ELIGIBLE_SQL = text(
     "SELECT e.exercise_id, e.muscle_group, e.mechanics, e.sfr_category, "
-    "e.optimal_rep_max, e.is_stretch, "
+    "e.optimal_rep_max, e.is_stretch, e.equipment_id, "
     "EXISTS (SELECT 1 FROM user_exercise_preferences f "
     "        WHERE f.user_id = :user_id AND f.exercise_id = e.exercise_id "
     "        AND f.preference_type = 'favorite') AS is_favorite "
@@ -66,6 +71,18 @@ ELIGIBLE_SQL = text(
 )
 
 router = APIRouter(prefix="/programs", tags=["Program generator"])
+
+
+def body_of(profile, today=None):
+    """Body data for generator.starting_weight; DECIMAL columns become float."""
+    today = today or date.today()
+    birth = profile.get("birth_date")
+    age = (today.year - birth.year - ((today.month, today.day) < (birth.month, birth.day))
+           if birth else None)
+    weight, height = profile.get("weight_kg"), profile.get("height_cm")
+    return {"weight_kg": float(weight) if weight is not None else None,
+            "height_cm": float(height) if height is not None else None,
+            "age": age, "gender": profile.get("gender")}
 
 
 @router.post("/generate/preview")
@@ -87,6 +104,6 @@ def generate_preview(request: Request, payload: GenerateRequest | None = None):
         records = {r.exercise_id: {"weight_kg": r.weight_kg, "reps": r.reps} for r in payload.records}
         return build_draft(dict(profile), exercises, payload.split, payload.days,
                            focus=list(dict.fromkeys(payload.focus)),  # drop duplicates, keep order
-                           stretch=payload.stretch, records=records)
+                           stretch=payload.stretch, records=records, body=body_of(profile))
     except GeneratorError as error:
         raise HTTPException(422, str(error)) from None

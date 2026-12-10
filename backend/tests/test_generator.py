@@ -3,12 +3,14 @@
 import json
 import random
 import unittest
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy.exc import OperationalError
 
-from backend.generator import (GeneratorError, build_draft, choose_days, exercises_per_day,
-                               working_weight)
+from backend.generate_api import body_of
+from backend.generator import (GeneratorError, build_draft, choose_days, effective_weight,
+                               exercises_per_day, starting_weight, working_weight)
 from backend.programs import ProgramCreate
 from backend.tests.test_equipment import rows_result
 from backend.tests.test_profile import client_with_database, profile_result, user_result
@@ -179,6 +181,47 @@ class BuildDraftTests(unittest.TestCase):
         self.assertTrue(all(i["target_weight"] is None for i in program["exercises"][1:]))
         ProgramCreate.model_validate(as_request_json(program))
 
+    def test_first_session_load_matches_agreed_examples(self):
+        man = {"weight_kg": 70, "height_cm": 175, "age": 25, "gender": "Male"}
+        woman = {"weight_kg": 55, "height_cm": 160, "age": 25, "gender": "Female"}
+        cases = [  # muscle, mechanics, equipment_id -> man, woman (beginner 10 reps at RPE 8)
+            ("Legs", "Compound", 3, 32.5, 20.0),       # Barbell Squat
+            ("Chest", "Compound", 3, 22.5, None),      # Barbell Bench: woman below the empty bar
+            ("Chest", "Compound", 2, 9.0, 4.0),        # Dumbbell Bench, per hand
+            ("Back", "Compound", 10, 22.5, 10.0),      # Lat Pulldown machine
+            ("Biceps", "Isolation", 2, 4.0, 2.0),      # Dumbbell Curl
+            ("Shoulders", "Isolation", 2, 2.0, 2.0),   # Lateral raise: lightest dumbbell
+        ]
+        for muscle, mechanics, equipment, for_man, for_woman in cases:
+            move = exercise(1, muscle, mechanics, equipment_id=equipment)
+            with self.subTest(muscle=muscle, equipment=equipment):
+                self.assertEqual(starting_weight(man, move, 10, 8), for_man)
+                self.assertEqual(starting_weight(woman, move, 10, 8), for_woman)
+
+    def test_first_session_load_adjustments(self):
+        squat = exercise(1, "Legs", equipment_id=3)
+        man = {"weight_kg": 70, "height_cm": 175, "age": 25, "gender": "Male"}
+        self.assertEqual(starting_weight({**man, "gender": None}, squat, 10, 8), 25.0)  # x0.75 legs
+        self.assertEqual(starting_weight({**man, "age": 55}, squat, 10, 8), 25.0)       # x0.8
+        self.assertAlmostEqual(effective_weight(110, 170), 81.6875)             # BMI-capped
+        for missing in ({**man, "weight_kg": None}, None):
+            self.assertIsNone(starting_weight(missing, squat, 10, 8))
+        for move in (exercise(1, "Core", "Isolation", equipment_id=2),  # core: none
+                     exercise(1, "Legs", equipment_id=1)):              # bodyweight: none
+            self.assertIsNone(starting_weight(man, move, 10, 8))
+
+    def test_first_session_load_only_for_levels_1_2_without_record(self):
+        catalog = [exercise(1, "Legs", equipment_id=3), exercise(2, "Legs", equipment_id=3)]
+        body = {"weight_kg": 70, "height_cm": 175, "age": 25, "gender": "Male"}
+        beginner = build_draft(PROFILE, catalog, "auto", ["legs"], random.Random(0), body=body,
+                               records={2: {"weight_kg": 100, "reps": 5}})["program"]["exercises"]
+        self.assertEqual({i["exercise_id"]: i["target_weight"] for i in beginner}, {1: 32.5, 2: 83.0})
+        advanced = build_draft({**PROFILE, "fitness_level": "Intermediate"}, catalog, "auto", ["legs"],
+                               random.Random(0), body=body)["program"]["exercises"]
+        self.assertTrue(all(i["target_weight"] is None for i in advanced))
+        ProgramCreate.model_validate(as_request_json({"program_name": "x", "program_type": "x",
+                                                      "focus_area": "x", "exercises": beginner}))
+
     def test_new_levels_and_goals(self):
         hard = [exercise(3, "Legs", sfr_category="Very High Fatigue"), exercise(4, "Legs")]
         novice = draft({**PROFILE, "fitness_level": "Novice"}, hard, days=["legs"])
@@ -229,6 +272,18 @@ class PreviewEndpointTests(unittest.TestCase):
                     {"records": [{"exercise_id": 4, "weight_kg": 60, "reps": 0}]}):
             with client_with_database(*self.results()) as (client, _, __):
                 self.assertEqual(client.post("/programs/generate/preview", json=bad).status_code, 422)
+
+    def test_body_comes_from_profile_row(self):
+        row = {**PROFILE, "gender": "Male", "birth_date": date(2000, 12, 11),
+               "height_cm": Decimal("175.0"), "weight_kg": Decimal("70.00")}
+        self.assertEqual(body_of(row, today=date(2026, 12, 10)),
+                         {"weight_kg": 70.0, "height_cm": 175.0, "age": 25, "gender": "Male"})
+        self.assertEqual(body_of(PROFILE)["age"], None)  # no birth date, no weight
+        with client_with_database(user_result(), profile_result(row),
+                                  rows_result([exercise(1, "Legs", equipment_id=3)])) as (client, _, conn):
+            response = client.post("/programs/generate/preview", json={"days": ["legs"]})
+            self.assertEqual(response.json()["program"]["exercises"][0]["target_weight"], 32.5)
+            self.assertEqual(conn.execute.call_count, 3)  # weight comes in the profile SELECT
 
     def test_empty_body_means_auto(self):
         with client_with_database(*self.results()) as (client, _, __):

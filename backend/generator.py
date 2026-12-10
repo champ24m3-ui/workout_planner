@@ -184,6 +184,80 @@ def working_weight(record, reps, rpe):
     return min(int(load * 2) / 2, 999.5)  # program_exercises.target_weight is DECIMAL(5,2)
 
 
+# ---------------------------------------------------------------------------
+# First-session load for levels 1-2 with no record (agreed with person 1, 2026-12-10).
+# Estimated beginner 1RM = effective body weight x ratio, adjusted for equipment, sex
+# and age; then the load for the target reps/RPE (Epley) x 0.85 for a first, technique
+# session. After the exercise is logged once, GET /programs/{id}/suggestions takes over.
+# ---------------------------------------------------------------------------
+
+# Beginner male 1RM / body weight, by muscle_group and mechanics (strength-standard style).
+RATIOS = {
+    ("Legs", "Compound"): 0.80, ("Legs", "Isolation"): 0.35,
+    ("Chest", "Compound"): 0.55, ("Chest", "Isolation"): 0.20,
+    ("Back", "Compound"): 0.55, ("Back", "Isolation"): 0.25,
+    ("Shoulders", "Compound"): 0.35, ("Shoulders", "Isolation"): 0.10,
+    ("Biceps", "Compound"): 0.25, ("Biceps", "Isolation"): 0.25,
+    ("Triceps", "Compound"): 0.25, ("Triceps", "Isolation"): 0.25,
+    ("Arms", "Compound"): 0.25, ("Arms", "Isolation"): 0.25,
+}  # Core, Full Body, Neck and static holds: no suggestion
+
+# equipment_id (seed) -> (load factor vs a barbell, rounding step kg, smallest load kg).
+# Dumbbell/kettlebell loads are per hand. Below the smallest load: bars (empty bar) give no
+# suggestion, because the bar alone may already be too heavy; others start at the smallest load.
+EQUIPMENT_LOAD = {
+    2: (0.4, 1.0, 2.0),    # Dumbbell
+    3: (1.0, 2.5, 20.0),   # Barbell
+    4: (0.8, 2.5, 2.5),    # Cable Machine
+    5: (0.9, 2.5, 2.5),    # Smith Machine
+    6: (0.4, 2.0, 4.0),    # Kettlebell
+    10: (1.0, 2.5, 2.5),   # Machine
+    11: (1.0, 2.5, 20.0),  # Trap Bar
+    17: (0.9, 2.5, 10.0),  # EZ Bar
+    20: (0.6, 2.5, 2.5),   # Landmine
+}  # Bodyweight, bands, TRX, mats...: no suggestion
+
+FIRST_SESSION = 0.85
+BARS = {3, 11, 17}  # Barbell, Trap Bar, EZ Bar
+
+
+def effective_weight(weight_kg, height_cm):
+    """Fat adds little strength: full weight up to BMI 25, a quarter of the rest."""
+    if not height_cm:
+        return weight_kg
+    cap = 25 * (height_cm / 100) ** 2
+    return weight_kg if weight_kg <= cap else cap + 0.25 * (weight_kg - cap)
+
+
+def age_factor(age):
+    if age is None:
+        return 1.0
+    if age < 18:
+        return 0.8
+    for limit, factor in ((30, 1.0), (40, 0.95), (50, 0.9), (60, 0.8)):
+        if age < limit:
+            return factor
+    return 0.7
+
+
+def starting_weight(body, exercise, reps, rpe):
+    """First-session load in kg, or None when the formula does not fit this exercise or user.
+    body: {"weight_kg", "height_cm", "age", "gender"}; gender None uses the lighter female factors."""
+    ratio = RATIOS.get((exercise.get("muscle_group"), exercise.get("mechanics")))
+    load = EQUIPMENT_LOAD.get(exercise.get("equipment_id"))
+    if not body or not body.get("weight_kg") or ratio is None or load is None or rpe is None:
+        return None
+    factor, step, smallest = load
+    sex = 1.0 if body.get("gender") == "Male" else (0.75 if exercise["muscle_group"] == "Legs" else 0.6)
+    one_rep_max = (effective_weight(body["weight_kg"], body.get("height_cm"))
+                   * ratio * factor * sex * age_factor(body.get("age")))
+    kg = one_rep_max / (1 + (reps + 10 - rpe) / 30) * FIRST_SESSION
+    kg = int(kg / step) * step  # round down
+    if kg < smallest:
+        return None if exercise["equipment_id"] in BARS else smallest
+    return min(kg, 999.5)
+
+
 def focus_area(goal, focus):
     """programs.focus_area is VARCHAR(50). Goal + focus, or focus alone if that is too long."""
     if not focus:
@@ -193,10 +267,11 @@ def focus_area(goal, focus):
 
 
 def build_draft(profile, exercises, split="auto", custom_days=None, rng=None,
-                focus=(), stretch=False, records=None):
+                focus=(), stretch=False, records=None, body=None):
     """Return {"split", "days", "program"}; "program" is a valid POST /programs body.
     focus: muscle groups to train more; stretch: end each day with a stretch;
-    records: {exercise_id: {"weight_kg", "reps"}} best sets, used for starting loads."""
+    records: {exercise_id: {"weight_kg", "reps"}} best sets, used for starting loads;
+    body: {"weight_kg", "height_cm", "age", "gender"} for levels 1-2 first-session loads."""
     records = records or {}
     if any(group not in FOCUS_GROUPS for group in focus):
         raise GeneratorError(f"กลุ่มกล้ามที่เน้นต้องเป็น: {', '.join(FOCUS_GROUPS)}")
@@ -230,12 +305,17 @@ def build_draft(profile, exercises, split="auto", custom_days=None, rng=None,
             )
         for exercise_order, exercise in enumerate(chosen, start=1):
             record = records.get(exercise["exercise_id"])
+            if record:  # the user's own best set wins
+                weight = working_weight(record, rep_max, rpe)
+            elif profile["fitness_level"] in CAUTIOUS_LEVELS:
+                weight = starting_weight(body, exercise, rep_max, rpe)
+            else:
+                weight = None  # levels 3-5 without a record: the user picks it
             items.append({
                 "exercise_id": exercise["exercise_id"], "day_order": day_order,
                 "exercise_order": exercise_order, "target_sets": sets,
                 "rep_min": rep_min, "rep_max": rep_max,
-                # no record: first load unknown, the user picks it
-                "target_weight": working_weight(record, rep_max, rpe) if record else None,
+                "target_weight": weight,
                 "target_rpe": rpe, "target_rest_seconds": rest,
             })
         cooldown = pick_stretch(day_type, stretches, rng)
