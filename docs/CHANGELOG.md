@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-10 — Logger shows weight suggestions
+
+`api/programs.js` gets `getSuggestions`. `Logger.jsx` loads
+`GET /programs/{id}/suggestions` once next to the program; if it fails the
+logger works as before. A program exercise card with a suggestion shows
+"แนะนำ 63 kg (+5%)" (green ↑), "ลด … (−5%)" (red ↓) or "ใช้น้ำหนักเดิม" (grey)
+plus the backend's Thai reason. The suggested weight comes first in the kg
+placeholder and is what an empty kg box saves, before the last time's weight
+and the program target. Ad-hoc exercises have no suggestion. Not built or run
+here (no Node.js on this machine).
+
 ## 2026-12-10 — Weight suggestions from the last workout (backend)
 
 New `GET /programs/{id}/suggestions` in `backend/suggestions.py` (option B,

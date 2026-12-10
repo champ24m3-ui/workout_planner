@@ -2,7 +2,7 @@
 // ✓ แถวที่ยังไม่บันทึก = บันทึก (ช่องว่างใช้ค่าครั้งก่อน) · แตะแถวที่บันทึกแล้ว = แก้/ลบ
 // ปัดแถวไปทางซ้าย = โชว์ปุ่ม "ลบ set" (ทั้งแถวว่างและแถวที่บันทึกแล้ว)
 import { useRef, useState } from "react";
-import { Check, LoaderCircle, Plus, Timer, Trash2, X } from "lucide-react";
+import { Check, LoaderCircle, Plus, Timer, Trash2, TrendingDown, TrendingUp, X } from "lucide-react";
 import { addSets, deleteSet, patchSet } from "../../api/sessions";
 import { formatRest, toNumber } from "../../lib/format";
 import { muscleLabel } from "../../lib/labels";
@@ -84,7 +84,7 @@ function SetRow({ n, saved, previous, target, onSave, onDelete }) {
   async function submit() {
     // ช่องว่าง → ใช้ค่าครั้งก่อน (หรือน้ำหนักเป้าหมาย) ตามที่แสดงเป็น placeholder
     const raw = {
-      actual_weight: form.kg || (saved ? "" : num(previous?.actual_weight ?? target.weight)),
+      actual_weight: form.kg || (saved ? "" : num(target.suggested ?? previous?.actual_weight ?? target.weight)),
       actual_reps: form.reps || (saved ? "" : previous ? String(previous.actual_reps) : ""),
       rpe: form.rpe,
     };
@@ -120,7 +120,8 @@ function SetRow({ n, saved, previous, target, onSave, onDelete }) {
     }
   }
 
-  const weightHint = num(previous?.actual_weight ?? target.weight) || "kg";
+  // น้ำหนักที่ระบบแนะนำมาก่อน แล้วค่อยครั้งก่อน แล้วค่อยเป้าในโปรแกรม
+  const weightHint = num(target.suggested ?? previous?.actual_weight ?? target.weight) || "kg";
   const repsHint = previous ? String(previous.actual_reps) : target.reps;
 
   return (
@@ -218,12 +219,31 @@ function SetRow({ n, saved, previous, target, onSave, onDelete }) {
 
 // item = ท่าตามโปรแกรม (program_exercise) หรือ null ถ้าเป็นท่าที่เพิ่มเอง
 // onRemove: เอาท่านี้ออกจากการฝึกครั้งนี้ (Logger ถามยืนยันถ้ามี set แล้ว)
-export default function ExerciseCard({ exercise, exerciseId, item, sets, previousSets, sessionId, onSession, onReload, onRest, onRemove }) {
+// "แนะนำ 63 kg (+5%)" + เหตุผล · ขึ้น = สีเขียว, ลง = สีแดง, เท่าเดิม = สีเทา
+function SuggestionLine({ suggestion }) {
+  const percent = suggestion.change_percent;
+  const weight = toNumber(suggestion.suggested_weight);
+  const Icon = percent > 0 ? TrendingUp : percent < 0 ? TrendingDown : null;
+  const tone = percent > 0 ? "text-brand" : percent < 0 ? "text-danger" : "text-muted";
+  return (
+    <p className="mt-1 text-sm">
+      <span className={`inline-flex items-center gap-1 font-medium ${tone}`}>
+        {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}
+        {percent === 0 ? `ใช้น้ำหนักเดิม ${weight} kg` : `แนะนำ ${weight} kg (${percent > 0 ? "+" : ""}${percent}%)`}
+      </span>
+      <span className="block text-xs text-muted">{suggestion.reason}</span>
+    </p>
+  );
+}
+
+// suggestion = คำแนะนำน้ำหนักจาก GET /programs/{id}/suggestions (null ถ้าไม่มีประวัติ)
+export default function ExerciseCard({ exercise, exerciseId, item, sets, previousSets, suggestion = null, sessionId, onSession, onReload, onRest, onRemove }) {
   const target = {
     sets: item?.target_sets ?? 3,
     reps: item ? `${item.rep_min}–${item.rep_max}` : "ครั้ง",
     weight: item?.target_weight ?? null,
     rest: item?.target_rest_seconds ?? 90,
+    suggested: suggestion?.suggested_weight ?? null,
   };
   // แถวว่าง: แต่ละแถวมี id ของตัวเอง ปัดลบแถวไหนก็หายแถวนั้น (ตัวเลขที่พิมพ์ไว้ในแถวอื่นไม่เลื่อน)
   const [blanks, setBlanks] = useState(() => newBlanks(Math.max(target.sets - sets.length, 0)));
@@ -274,6 +294,7 @@ export default function ExerciseCard({ exercise, exerciseId, item, sets, previou
           <p className="text-sm text-muted">
             {[muscleLabel(exercise?.muscle_group), item ? `เป้า ${target.sets}×${target.reps}` : "เพิ่มเอง"].filter(Boolean).join(" · ")}
           </p>
+          {suggestion && <SuggestionLine suggestion={suggestion} />}
         </div>
         <div className="flex shrink-0 items-start gap-1">
           <p className={`pt-2 font-display text-2xl leading-none ${done >= target.sets ? "text-done" : "text-subtle"}`} aria-label={`ทำแล้ว ${done} จาก ${target.sets} set`}>

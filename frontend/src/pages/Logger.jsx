@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronDown, LoaderCircle, Plus, Timer, Trash2, X } from "lucide-react";
-import { getProgram } from "../api/programs";
+import { getProgram, getSuggestions } from "../api/programs";
 import { getEligibleExercises, getExercises } from "../api/equipment";
 import { createSession, deleteSet, deleteSession, getSession, listSessions, patchSession } from "../api/sessions";
 import { clearActiveWorkout, getActiveWorkout, saveActiveWorkout, workoutUrl } from "../lib/activeWorkout";
@@ -116,6 +116,7 @@ function LoggerPage() {
   const [session, setSession] = useState(null);
   const [sessionError, setSessionError] = useState("");
   const [previous, setPrevious] = useState({});
+  const [suggestions, setSuggestions] = useState({}); // program_exercise_id → คำแนะนำน้ำหนัก
   // ค่าที่จำไว้ตอนย่อ (เฉพาะ session เดียวกัน)
   const remembered = getActiveWorkout()?.sessionId === Number(sessionId) ? getActiveWorkout() : null;
   const [added, setAdded] = useState(remembered?.added ?? []); // ท่าที่เพิ่มเองแต่ยังไม่มี set
@@ -137,6 +138,10 @@ function LoggerPage() {
     Promise.all([getProgram(programId), getExercises(), getEligibleExercises().catch(() => null)])
       .then(([program, exercises, eligible]) => !cancelled && setBase({ program, exercises, eligible: eligible ?? exercises }))
       .catch((err) => !cancelled && setBase({ error: err.status === 404 || err.status === 422 ? "ไม่พบโปรแกรมนี้" : err.message }));
+    // คำแนะนำเป็นของเสริม: โหลดไม่ได้ก็ฝึกต่อได้ตามปกติ
+    getSuggestions(programId)
+      .then((list) => !cancelled && setSuggestions(Object.fromEntries(list.map((s) => [s.program_exercise_id, s]))))
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -348,6 +353,7 @@ function LoggerPage() {
             exercise={exerciseMap.get(item.exercise_id)}
             sets={sets.filter((s) => s.program_exercise_id === item.program_exercise_id)}
             previousSets={previous[item.exercise_id] ?? []}
+            suggestion={suggestions[item.program_exercise_id] ?? null}
             {...shared}
             onRemove={askRemove}
           />
