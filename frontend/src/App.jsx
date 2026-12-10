@@ -4,6 +4,7 @@ import Dashboard from "./pages/Dashboard.jsx";
 import Login from "./pages/Login.jsx";
 import Setup from "./pages/Setup.jsx";
 import Settings from "./pages/Settings.jsx";
+import ExercisePreferences from "./pages/ExercisePreferences.jsx";
 import Programs from "./pages/Programs.jsx";
 import ProgramView from "./pages/ProgramView.jsx";
 import Logger from "./pages/Logger.jsx";
@@ -121,6 +122,7 @@ export default function App() {
           <Route element={<Shell />}>
             <Route path="/" element={<Dashboard />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/settings/exercises" element={<ExercisePreferences />} />
             <Route path="/onboarding" element={<Navigate to="/settings" replace />} />
             <Route path="/programs" element={<Programs />} />
             <Route path="/programs/:programId" element={<ProgramView />} />

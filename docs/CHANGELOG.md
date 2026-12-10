@@ -15,6 +15,28 @@ now say "ฝึกอิสระ". New `programDayNames()` and `sessionDayName(
 headless Chrome as ping: all 4 rows match the days worked out separately from
 the API (Upper, Upper, Lower, Upper).
 
+## 2026-12-10 — Page: favorite / excluded exercises (branch `feat/exercise-preferences`)
+
+New page `/settings/exercises` (`pages/ExercisePreferences.jsx`), opened from a
+"ท่าที่ชอบ / ไม่เอา" row in Settings. It lists the user's eligible exercises
+(stretches hidden) grouped by muscle, plus any exercise that already has a
+preference but is no longer eligible, so it can be cleared. Each row has a
+heart (favorite) and a ban (excluded) toggle; tapping the active one clears
+it. Search box and filter buttons ทั้งหมด / ชอบ / ไม่เอา with counts. API calls
+in `api/preferences.js`: `GET /preferences`, `PUT` and `DELETE
+/preferences/{exercise_id}`.
+
+Checks: lint 0 warnings; build passes. The API was exercised in-process
+against the real local MySQL as ping (set, switch, 422, 404, delete twice);
+nothing was left stored. The page itself was not clicked through in a browser
+by Claude: ping has no equipment on this machine, so its list is empty here.
+Needs a test on a phone before merging into main.
+Tested before the merge on another machine (headless Chrome, phone size, as
+ping, with equipment): 11/11 passed: the Settings row opens the page;
+excluded/favorite are stored; the preview drops excluded exercises and picks the
+favorite; switching keeps one row; the filter, clearing and search work; 404/422
+are returned for bad input. The test preferences were deleted.
+
 ## 2026-12-10 — Exercise preferences API; generator uses favorites
 
 New `backend/preferences.py`: `GET /preferences`, `PUT /preferences/{exercise_id}`

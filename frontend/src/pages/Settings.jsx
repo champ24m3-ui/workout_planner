@@ -189,6 +189,7 @@ export default function Settings() {
             <Row label="ตาราง" value={`${p.days_per_week} วัน × ${p.minutes_per_session} นาที`} onEdit={() => openEdit("schedule")} />
             <Row label="สถานที่" value={`${LOCATION_LABELS[p.workout_location] ?? p.workout_location} · อุปกรณ์ ${data.equipment.length} ชิ้น`} onEdit={() => openEdit("place")} />
             <Row label="ส่วนสูง / อายุ" value={`${toNumber(p.height_cm) ?? "-"} cm · ${age ?? "-"} ปี`} onEdit={() => openEdit("body")} />
+            <Row label="ท่าที่ชอบ / ไม่เอา" value="" onEdit={() => navigate("/settings/exercises")} />
           </div>
         )}
         <button type="button" onClick={redoSetup} className={`mt-3 flex min-h-12 w-full items-center justify-between text-brand hover:text-brand-hover ${FOCUS_RING}`}>
