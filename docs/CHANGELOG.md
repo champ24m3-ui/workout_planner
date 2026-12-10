@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-10 — Active workout bar: built, tested and fixed
+
+Checked person 1's `feat/active-workout-bar`. `npm run lint` found one
+unused import (`updateActiveWorkout` in Logger.jsx), now removed: 0 warnings.
+`npm run build` passes. Headless Chrome (390 px) logged in as `ping` and
+`ajgas` against the real backend and passed 7/7: ⌄ goes home and shows the
+bar with a running clock; tapping the bar reopens the logger with its sets;
+START again (same or another day) returns to the open workout with the
+"ยังมี workout นี้ที่ยังไม่จบ" note and creates no new session; ✕ on a card
+with no sets hides it, "แสดงอีกครั้ง" brings it back, and ✕ on a card with
+sets asks first and then deletes them; the bar and skipped cards survive a
+refresh; ✕ on the bar then finish goes to `/history/:id`, and discard removes
+the session; another account does not see the bar. One fix: discarding from
+the bar while History was open left the deleted session in the list, so
+`App.jsx` now keys the page on the active workout and the page reloads its
+data. Test sessions 18–23 were deleted. There were no console errors.
+
 ## 2026-12-10 — Minimise a running workout; remove exercises while logging
 
 Frontend only; no API or schema change. New `lib/activeWorkout.js` remembers

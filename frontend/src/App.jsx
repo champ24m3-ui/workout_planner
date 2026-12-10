@@ -99,7 +99,8 @@ function Shell() {
       <TopBar />
       {/* pb-28 = เว้นที่ให้เมนูด้านล่าง ไม่ให้บังเนื้อหาท้ายหน้า (+ แถบ workout ถ้ากำลังฝึก) */}
       <main className={`mx-auto max-w-3xl px-4 pt-6 ${activeWorkout ? "pb-48" : "pb-28"}`}>
-        <Outlet />
+        {/* key: จบ/ทิ้ง workout จากแถบ → หน้าที่เปิดอยู่ (เช่นประวัติ) โหลดข้อมูลใหม่ ไม่ค้าง session ที่ลบไปแล้ว */}
+        <Outlet key={activeWorkout?.sessionId ?? "none"} />
       </main>
       <ActiveWorkoutBar />
       <BottomNav />

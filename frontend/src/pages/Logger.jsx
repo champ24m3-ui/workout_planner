@@ -6,7 +6,7 @@ import { ChevronDown, LoaderCircle, Plus, Timer, Trash2, X } from "lucide-react"
 import { getProgram } from "../api/programs";
 import { getEligibleExercises, getExercises } from "../api/equipment";
 import { createSession, deleteSet, deleteSession, getSession, listSessions, patchSession } from "../api/sessions";
-import { clearActiveWorkout, getActiveWorkout, saveActiveWorkout, updateActiveWorkout, workoutUrl } from "../lib/activeWorkout";
+import { clearActiveWorkout, getActiveWorkout, saveActiveWorkout, workoutUrl } from "../lib/activeWorkout";
 import { Elapsed } from "../components/ActiveWorkoutBar";
 import { programDayLabels } from "../lib/dayTypes";
 import { localDate, localDateTime } from "../lib/format";
