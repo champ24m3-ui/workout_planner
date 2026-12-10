@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-10 — Weight chart in Settings
+
+Frontend only (uses `GET /body-measurements`). New `components/WeightChart.jsx`,
+a hand-drawn SVG with no new package, under the weigh-in form. It draws one
+2px line in the brand colour on a time scale, with a 10% area wash, 3–4
+round y ticks, the first and last date on the x axis (times when every point
+is on the same day), and the latest value at the line's end with a dark halo.
+Above the chart is a summary ("▼ −3.3 kg ตั้งแต่ 1 พ.ย. · 8 ครั้ง") in text
+colours, because a weight change is not good or bad by colour. Pointer or
+touch drags a crosshair and tooltip that snap to the nearest point (ties go to
+the newer one); arrow keys do the same when focused. "ดูเป็นตาราง" lists every
+weigh-in. With fewer than 2 weigh-ins the page asks for more instead of
+drawing a chart. The colour was checked with the dataviz validator: contrast
+on `ink` passes; the lightness-band rule is for multi-series palettes and does
+not apply to one series. Checks: lint 0 warnings; build passes; headless
+Chrome passed 7/7 on ping's real data plus intercepted mock data (multi-day
+and single entry), so no test weight was written; there is no delete API for
+weigh-ins.
+
 ## 2026-12-10 — Cleanup, red danger buttons, demo script for new features
 
 Removed `pages/NewProgram.jsx` and `pages/Onboarding.jsx`: nothing imported
