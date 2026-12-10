@@ -88,18 +88,29 @@ DAY_LABELS = {"full_body": "Full", "upper": "Upper", "lower": "Lower",
 DAY_NAMES_TH = {"full_body": "ทั้งตัว", "upper": "ส่วนบน", "lower": "ส่วนล่าง",
                 "push": "ดัน", "pull": "ดึง", "legs": "ขา"}
 
-# primary_goal -> (sets, rep_min, rep_max, target RPE, rest seconds)
-PRESCRIPTIONS = {
-    "Build muscle": (3, 6, 8, 9, 180),
-    "Lose fat": (3, 10, 12, 7, 120),
-    "General fitness": (3, 12, 15, 7, 90),
-    # Defaults chosen by Claude on 2026-12-10; the team owner may tune these numbers.
-    "Maintain weight": (3, 8, 12, 7, 120),
-    "Lose fat and build muscle": (3, 8, 10, 8, 150),
+# primary_goal -> rest seconds between sets (the goal only decides rest; sets/reps come from
+# fitness level and training days, see prescription()).
+REST_SECONDS = {
+    "Build muscle": 180,
+    "Lose fat": 120,
+    "General fitness": 90,
+    "Maintain weight": 120,
+    "Lose fat and build muscle": 150,
 }
 
-# Levels still learning technique: no Very High Fatigue lifts.
+# Levels 1-2, still learning technique: no Very High Fatigue lifts, no sets to failure.
 CAUTIOUS_LEVELS = ("Beginner", "Novice")
+
+
+def prescription(fitness_level, training_days):
+    """(sets, rep_min, rep_max, target RPE) chosen by the team owner on 2026-12-10:
+    levels 1-2: 3 x 8-10 at RPE 8 (two reps left);
+    levels 3-5: 6-8 reps to failure (RPE 10), 2 sets when training 3+ days a week,
+    3 sets when only 1-2 days (less frequency, more volume per session).
+    training_days = days in the generated program, not the profile's days_per_week."""
+    if fitness_level in CAUTIOUS_LEVELS:
+        return 3, 8, 10, 8
+    return (2 if training_days >= 3 else 3), 6, 8, 10
 
 MINUTES_PER_EXERCISE = 12
 MIN_EXERCISES, MAX_EXERCISES = 3, 8
@@ -191,11 +202,12 @@ def build_draft(profile, exercises, split="auto", custom_days=None, rng=None,
     required = ("fitness_level", "primary_goal", "days_per_week", "minutes_per_session")
     if any(profile.get(name) is None for name in required):
         raise GeneratorError("กรุณาตั้งค่า profile ให้ครบก่อนสร้างโปรแกรม")
-    if profile["primary_goal"] not in PRESCRIPTIONS:
+    if profile["primary_goal"] not in REST_SECONDS:
         raise GeneratorError(f"ไม่รองรับเป้าหมาย: {profile['primary_goal']}")
 
     days = choose_days(split, profile["days_per_week"], custom_days)
-    sets, rep_min, rep_max, rpe, rest = PRESCRIPTIONS[profile["primary_goal"]]
+    sets, rep_min, rep_max, rpe = prescription(profile["fitness_level"], len(days))
+    rest = REST_SECONDS[profile["primary_goal"]]
     count = exercises_per_day(profile["minutes_per_session"])
 
     pool = {}

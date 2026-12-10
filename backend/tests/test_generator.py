@@ -85,11 +85,26 @@ class BuildDraftTests(unittest.TestCase):
         self.assertEqual(result["program"]["program_type"], "Full/Full/Full")
         self.assertEqual([d["day_type"] for d in result["days"]], ["full_body"] * 3)
 
-    def test_prescription_follows_goal_and_first_load_is_unknown(self):
+    def test_rest_follows_goal_and_first_load_is_unknown(self):
         items = draft({**PROFILE, "primary_goal": "Lose fat"})["program"]["exercises"]
-        self.assertTrue(all((i["target_sets"], i["rep_min"], i["rep_max"], i["target_rest_seconds"])
-                            == (3, 10, 12, 120) for i in items))
+        self.assertTrue(all((i["target_sets"], i["rep_min"], i["rep_max"], i["target_rpe"],
+                             i["target_rest_seconds"]) == (3, 8, 10, 8, 120) for i in items))
         self.assertTrue(all(i["target_weight"] is None for i in items))
+
+    def test_sets_and_reps_follow_level_and_program_days(self):
+        def first(profile, days=None):
+            i = draft({**PROFILE, **profile}, days=days)["program"]["exercises"][0]
+            return i["target_sets"], i["rep_min"], i["rep_max"], i["target_rpe"]
+
+        for level in ("Beginner", "Novice"):  # levels 1-2: 3 x 8-10 @ RPE 8 whatever the days
+            self.assertEqual(first({"fitness_level": level}), (3, 8, 10, 8))
+            self.assertEqual(first({"fitness_level": level, "days_per_week": 1}), (3, 8, 10, 8))
+        for level in ("Intermediate", "Advanced", "Expert"):  # levels 3-5: to failure
+            self.assertEqual(first({"fitness_level": level}), (2, 6, 8, 10))
+            self.assertEqual(first({"fitness_level": level, "days_per_week": 2}), (3, 6, 8, 10))
+        # program days count, not the profile: 4 in profile but a 2-day custom plan -> 3 sets
+        self.assertEqual(first({"fitness_level": "Advanced", "days_per_week": 4},
+                               ["upper", "lower"]), (3, 6, 8, 10))
 
     def test_exercise_count_follows_minutes(self):
         self.assertEqual(exercises_per_day(60), 5)
@@ -152,7 +167,8 @@ class BuildDraftTests(unittest.TestCase):
         program = build_draft(PROFILE, CATALOG, "auto", ["legs"], random.Random(0),
                               records={2: {"weight_kg": 100, "reps": 5}})["program"]
         first = program["exercises"][0]
-        self.assertEqual((first["exercise_id"], first["target_weight"]), (2, 89.5))  # preferred
+        # Beginner: 10 reps at RPE 8 (2 in reserve) -> 116.7 / (1 + 12/30) = 83.3 -> 83.0
+        self.assertEqual((first["exercise_id"], first["target_weight"]), (2, 83.0))  # preferred
         self.assertTrue(all(i["target_weight"] is None for i in program["exercises"][1:]))
         ProgramCreate.model_validate(as_request_json(program))
 

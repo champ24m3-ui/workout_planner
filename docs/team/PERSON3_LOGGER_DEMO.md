@@ -118,7 +118,7 @@ export const deleteSession = (id) => api(`/sessions/${id}?confirm=true`, { metho
 2. Onboarding: Beginner / Build muscle / Home / 3 วัน / 60 นาที, อุปกรณ์ Bodyweight + Dumbbell
 3. สร้างโปรแกรม: เลือก "ให้ระบบเลือกให้" → ได้ร่าง → โชว์การปรับวัน (เช่นเปลี่ยนเป็นส่วนล่าง)
    และโหมด "กำหนดเองแต่ละวัน" → กด "ใช้ตารางนี้" → อธิบายกฎ (split ตามจำนวนวัน, จำนวนท่าตามเวลา,
-   sets/reps ตามเป้าหมาย, กรองท่าตามอุปกรณ์และระดับ) — ดู FRONTEND_SHARED ข้อ 7 และถามคนที่ 1
+   sets/reps ตามระดับและจำนวนวัน, พักตามเป้าหมาย, กรองท่าตามอุปกรณ์และระดับ) — ดู FRONTEND_SHARED ข้อ 7 และถามคนที่ 1
 4. เริ่มฝึกวันที่ 1 → บันทึก set สด 1–2 set
 5. ดูประวัติ + ข้อมูลย้อนหลังที่เตรียมไว้
 6. แผนต่อไป: AI generation (Gemini), Statistics (1RM/Volume), Auto-regulation ด้วย RPE/RIR,
