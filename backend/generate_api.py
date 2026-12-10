@@ -48,10 +48,13 @@ PROFILE_SQL = text(
 
 # 2) Exercises the user can do: visible to them (system or their own),
 #    their equipment is selected in user_equipment, and not marked 'excluded'
-#    in user_exercise_preferences.
+#    in user_exercise_preferences. is_favorite = 1 when marked 'favorite'.
 ELIGIBLE_SQL = text(
     "SELECT e.exercise_id, e.muscle_group, e.mechanics, e.sfr_category, "
-    "e.optimal_rep_max, e.is_stretch "
+    "e.optimal_rep_max, e.is_stretch, "
+    "EXISTS (SELECT 1 FROM user_exercise_preferences f "
+    "        WHERE f.user_id = :user_id AND f.exercise_id = e.exercise_id "
+    "        AND f.preference_type = 'favorite') AS is_favorite "
     "FROM exercises e "
     "WHERE (e.created_by_user_id IS NULL OR e.created_by_user_id = :user_id) "
     "AND EXISTS (SELECT 1 FROM user_equipment ue "

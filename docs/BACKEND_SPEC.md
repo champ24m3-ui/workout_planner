@@ -198,6 +198,19 @@ rep_max and RPE ≥ 2 under target → +10%; reps > rep_max or RPE under target 
 +5%; otherwise keep. Rounded down to 0.5 kg, at least 0.5 kg change, capped at
 999.5. Exercises without weighted history are omitted. No schema change.
 
+### 2026-12-10 update — exercise preferences (supersedes "Preferences API not implemented")
+
+`backend/preferences.py` on the existing `user_exercise_preferences` table:
+`GET /preferences` (JOIN exercises, only exercises visible to the user);
+`PUT /preferences/{exercise_id}` with `{"preference_type": "favorite"|"excluded"}`
+checks the exercise is visible (404 otherwise), then one
+`INSERT ... ON DUPLICATE KEY UPDATE` on the UNIQUE (user_id, exercise_id) key,
+so it inserts or switches the value; `DELETE /preferences/{exercise_id}` → 204,
+also when nothing was stored. Generator: `ELIGIBLE_SQL` already skipped
+`excluded`; it now also returns `is_favorite` (an `EXISTS` subquery), and
+`pick_day` sorts favorites right after "used less in this program", before
+records and compounds. No schema change.
+
 The sections labeled original or proposed below preserve the earlier planning
 baseline; the current updates supersede them for Tasks 2.1–2.3.
 

@@ -128,6 +128,13 @@ class BuildDraftTests(unittest.TestCase):
         first = draft(days=["legs"])["program"]["exercises"][0]
         self.assertIn(first["exercise_id"], (1, 2))
 
+    def test_favorite_is_picked_first_in_its_muscle_group(self):
+        catalog = [{**e, "is_favorite": e["exercise_id"] == 3} for e in CATALOG]
+        for seed in range(5):
+            first = build_draft(PROFILE, catalog, "auto", ["legs"],
+                                random.Random(seed))["program"]["exercises"][0]
+            self.assertEqual(first["exercise_id"], 3)  # isolation favorite beats compounds 1, 2
+
     def test_filters_stretch_holds_and_hard_lifts_for_beginners(self):
         catalog = [exercise(1, "Legs", is_stretch=True),
                    exercise(2, "Legs", optimal_rep_max=1),
