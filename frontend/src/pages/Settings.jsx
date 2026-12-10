@@ -1,23 +1,46 @@
 // ตั้งค่า: ข้อมูลของฉัน · บันทึกน้ำหนัก · ตั้งค่าใหม่ · ออกจากระบบ
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronRight, LoaderCircle, LogOut, Plus } from "lucide-react";
-import { getProfile } from "../api/profile";
-import { getUserEquipment } from "../api/equipment";
+import { getProfile, patchProfile } from "../api/profile";
+import { getEquipment, getUserEquipment, patchUserEquipment } from "../api/equipment";
 import { addWeight, listWeights } from "../api/body";
 import { clearSession, getSession } from "../lib/auth";
 import { formatDate, toNumber } from "../lib/format";
 import { focusLabel, LEVEL_LABELS, LOCATION_LABELS } from "../lib/labels";
 import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING, INPUT } from "../lib/ui";
+import { BIRTH_YEAR_RANGE, GOALS, LEVELS, MINUTES } from "../lib/setupOptions";
 import { ErrorBox, Spinner } from "../components/Feedback";
 import WeightChart from "../components/WeightChart";
+import ConfirmDialog from "../components/ConfirmDialog";
+import EditSheet from "../components/settings/EditSheet";
+import { ChipGroup, ChoiceList, NumberGrid, Ruler, YearPicker } from "../components/setup/Controls";
 
-function Row({ label, value }) {
+const PLACES = [
+  { value: "Gym", label: "ยิม" },
+  { value: "Home", label: "บ้าน" },
+];
+const SHEET_TITLES = {
+  level: "ระดับ",
+  goal: "เป้าหมาย",
+  schedule: "ตาราง",
+  place: "สถานที่ / อุปกรณ์",
+  body: "ส่วนสูง / ปีเกิด",
+};
+// เปลี่ยนสามค่านี้แล้วตารางฝึกเดิมไม่ตรง → ถามว่าจะสร้างใหม่ไหม
+const PROGRAM_FIELDS = ["primary_goal", "days_per_week", "minutes_per_session"];
+
+function Row({ label, value, onEdit }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 py-3">
-      <dt className="text-muted">{label}</dt>
-      <dd className="text-right font-medium">{value ?? "-"}</dd>
-    </div>
+    <button
+      type="button"
+      onClick={onEdit}
+      className={`flex min-h-12 w-full items-center justify-between gap-4 py-3 text-left hover:bg-surface ${FOCUS_RING}`}
+    >
+      <span className="text-muted">{label}</span>
+      <span className="ml-auto text-right font-medium">{value ?? "-"}</span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-subtle" aria-hidden="true" />
+    </button>
   );
 }
 
@@ -28,6 +51,11 @@ export default function Settings() {
   const [weight, setWeight] = useState("");
   const [saving, setSaving] = useState(false);
   const [weightError, setWeightError] = useState("");
+  const [editing, setEditing] = useState(null); // คีย์ของ SHEET_TITLES
+  const [draft, setDraft] = useState({});
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState("");
+  const regenRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -35,8 +63,9 @@ export default function Settings() {
       getProfile().catch((err) => (err.status === 404 ? null : Promise.reject(err))),
       getUserEquipment(),
       listWeights().catch(() => []),
+      getEquipment(),
     ])
-      .then(([profile, equipment, weights]) => !cancelled && setData({ profile, equipment, weights, year: new Date().getFullYear() }))
+      .then(([profile, equipment, weights, equipmentList]) => !cancelled && setData({ profile, equipment, weights, equipmentList, year: new Date().getFullYear() }))
       .catch((err) => !cancelled && setData({ error: err.message }));
     return () => {
       cancelled = true;
@@ -58,6 +87,66 @@ export default function Settings() {
     } finally {
       setSaving(false);
     }
+  }
+
+  function openEdit(key) {
+    const p = data.profile;
+    setDraft({
+      fitness_level: p.fitness_level,
+      primary_goal: p.primary_goal,
+      days_per_week: p.days_per_week,
+      minutes_per_session: p.minutes_per_session,
+      workout_location: p.workout_location,
+      equipment: data.equipment.map((e) => e.equipment_id),
+      height: Math.round(toNumber(p.height_cm) ?? 170),
+      birthYear: p.birth_date ? Number(p.birth_date.slice(0, 4)) : 2000,
+    });
+    setEditError("");
+    setEditing(key);
+  }
+
+  // ค่าที่ส่งมาเป็นได้ทั้งค่าใหม่และฟังก์ชัน (prev) => ค่าใหม่ (ปุ่ม −/+ ของ Ruler)
+  const setField = (key) => (v) => setDraft((prev) => ({ ...prev, [key]: typeof v === "function" ? v(prev[key]) : v }));
+
+  async function saveEdit() {
+    const p = data.profile;
+    const owned = data.equipment.map((e) => e.equipment_id);
+    const fields = {
+      level: ["fitness_level"],
+      goal: ["primary_goal"],
+      schedule: ["days_per_week", "minutes_per_session"],
+      place: ["workout_location"],
+      body: [],
+    }[editing];
+    const changes = {};
+    for (const f of fields) if (draft[f] !== p[f]) changes[f] = draft[f];
+    if (editing === "body") {
+      if (draft.height !== toNumber(p.height_cm)) changes.height_cm = draft.height;
+      const birth = p.birth_date ? `${draft.birthYear}${p.birth_date.slice(4)}` : `${draft.birthYear}-01-01`;
+      if (birth !== p.birth_date) changes.birth_date = birth;
+    }
+    const add = editing === "place" ? draft.equipment.filter((id) => !owned.includes(id)) : [];
+    const remove = editing === "place" ? owned.filter((id) => !draft.equipment.includes(id)) : [];
+
+    setEditSaving(true);
+    setEditError("");
+    try {
+      const profile = Object.keys(changes).length ? await patchProfile(changes) : p;
+      const equipment = add.length || remove.length ? await patchUserEquipment({ add, remove }) : data.equipment;
+      setData((prev) => ({ ...prev, profile, equipment }));
+      setEditing(null);
+      if (PROGRAM_FIELDS.some((f) => f in changes)) regenRef.current?.showModal();
+    } catch (err) {
+      setEditError(err.message);
+    } finally {
+      setEditSaving(false);
+    }
+  }
+
+  function newProgram() {
+    regenRef.current?.close();
+    sessionStorage.removeItem("wrkt.setup");
+    navigate("/programs/new");
   }
 
   function redoSetup() {
@@ -94,13 +183,13 @@ export default function Settings() {
           บัญชี {session?.username}
         </p>
         {p && (
-          <dl className="mt-4 divide-y divide-line border-y border-line">
-            <Row label="ระดับ" value={LEVEL_LABELS[p.fitness_level] ?? p.fitness_level} />
-            <Row label="เป้าหมาย" value={focusLabel(p.primary_goal)} />
-            <Row label="ตาราง" value={`${p.days_per_week} วัน × ${p.minutes_per_session} นาที`} />
-            <Row label="สถานที่" value={`${LOCATION_LABELS[p.workout_location] ?? p.workout_location} · อุปกรณ์ ${data.equipment.length} ชิ้น`} />
-            <Row label="ส่วนสูง / อายุ" value={`${toNumber(p.height_cm) ?? "-"} cm · ${age ?? "-"} ปี`} />
-          </dl>
+          <div className="mt-4 divide-y divide-line border-y border-line">
+            <Row label="ระดับ" value={LEVEL_LABELS[p.fitness_level] ?? p.fitness_level} onEdit={() => openEdit("level")} />
+            <Row label="เป้าหมาย" value={focusLabel(p.primary_goal)} onEdit={() => openEdit("goal")} />
+            <Row label="ตาราง" value={`${p.days_per_week} วัน × ${p.minutes_per_session} นาที`} onEdit={() => openEdit("schedule")} />
+            <Row label="สถานที่" value={`${LOCATION_LABELS[p.workout_location] ?? p.workout_location} · อุปกรณ์ ${data.equipment.length} ชิ้น`} onEdit={() => openEdit("place")} />
+            <Row label="ส่วนสูง / อายุ" value={`${toNumber(p.height_cm) ?? "-"} cm · ${age ?? "-"} ปี`} onEdit={() => openEdit("body")} />
+          </div>
         )}
         <button type="button" onClick={redoSetup} className={`mt-3 flex min-h-12 w-full items-center justify-between text-brand hover:text-brand-hover ${FOCUS_RING}`}>
           ตั้งค่าใหม่ทั้งหมด
@@ -140,6 +229,64 @@ export default function Settings() {
         <LogOut className="h-5 w-5" aria-hidden="true" />
         ออกจากระบบ
       </button>
+
+      <EditSheet
+        open={editing !== null}
+        title={SHEET_TITLES[editing] ?? ""}
+        onClose={() => !editSaving && setEditing(null)}
+        onSave={saveEdit}
+        saving={editSaving}
+        disabled={editing === "place" && !draft.equipment?.length}
+        error={editError}
+      >
+        {editing === "level" && (
+          <ChoiceList name="ระดับ" value={draft.fitness_level} onPick={setField("fitness_level")} options={LEVELS} />
+        )}
+        {editing === "goal" && (
+          <ChoiceList name="เป้าหมาย" value={draft.primary_goal} onPick={setField("primary_goal")} options={GOALS} />
+        )}
+        {editing === "schedule" && (
+          <>
+            <NumberGrid name="วันต่อสัปดาห์" unit="วัน" values={[1, 2, 3, 4, 5, 6, 7]} value={draft.days_per_week} onPick={setField("days_per_week")} />
+            <div>
+              <h3 className="mb-3 font-bold">ครั้งละนานแค่ไหน</h3>
+              <ChoiceList name="เวลาต่อครั้ง" value={draft.minutes_per_session} onPick={setField("minutes_per_session")} options={MINUTES} />
+            </div>
+          </>
+        )}
+        {editing === "place" && (
+          <>
+            <ChoiceList name="สถานที่" value={draft.workout_location} onPick={setField("workout_location")} options={PLACES} />
+            <div>
+              <h3 className="mb-3 font-bold">อุปกรณ์ที่มี</h3>
+              <ChipGroup
+                name="อุปกรณ์"
+                values={draft.equipment}
+                onChange={setField("equipment")}
+                options={data.equipmentList.map((e) => ({ value: e.equipment_id, label: e.equipment_name }))}
+              />
+            </div>
+          </>
+        )}
+        {editing === "body" && (
+          <>
+            <Ruler value={draft.height} onChange={setField("height")} min={120} max={220} step={1} unit="cm" label="ส่วนสูง" />
+            <div>
+              <h3 className="mb-3 font-bold">ปีเกิด</h3>
+              <YearPicker value={draft.birthYear} onChange={setField("birthYear")} from={BIRTH_YEAR_RANGE.from} to={BIRTH_YEAR_RANGE.to} />
+            </div>
+          </>
+        )}
+      </EditSheet>
+
+      <ConfirmDialog
+        dialogRef={regenRef}
+        title="สร้างตารางฝึกใหม่ไหม?"
+        body="ตารางฝึกเดิมยังเป็นแบบเก่า สร้างใหม่ให้ตรงกับข้อมูลที่แก้ได้เลย"
+        cancelLabel="ไว้ทีหลัง"
+        confirmLabel="สร้างใหม่"
+        onConfirm={newProgram}
+      />
     </div>
   );
 }

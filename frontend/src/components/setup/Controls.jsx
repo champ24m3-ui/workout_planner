@@ -40,28 +40,38 @@ export function ChoiceList({ options, value, onPick, name }) {
   );
 }
 
-// ปุ่มตัวเลขเรียงเป็นตาราง (จำนวนวัน)
+// แถบสัปดาห์ (จำนวนวัน) — ตัวเลขใหญ่ด้านบน, ช่องเติมสีตามจำนวนที่เลือก
 export function NumberGrid({ values, value, onPick, unit, name }) {
   return (
-    <div role="radiogroup" aria-label={name} className="grid grid-cols-4 gap-2">
-      {values.map((n) => {
-        const selected = value === n;
-        return (
-          <button
-            key={n}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            aria-label={`${n} ${unit}`}
-            onClick={() => onPick(n)}
-            className={`flex aspect-square flex-col items-center justify-center rounded-sm border transition-colors duration-150 ${FOCUS_RING} ${
-              selected ? "border-brand bg-brand text-on-brand" : "border-line bg-surface hover:bg-surface-2"
-            }`}
-          >
-            <span className="font-display text-4xl leading-none">{n}</span>
-          </button>
-        );
-      })}
+    <div>
+      <div className="mb-8 flex items-baseline gap-3" aria-hidden="true">
+        <span className={`font-display text-8xl leading-none ${value ? "text-brand" : "text-line-strong"}`}>{value ?? "–"}</span>
+        <span className="text-lg text-muted">{unit} / สัปดาห์</span>
+      </div>
+      <div role="radiogroup" aria-label={name} className="flex gap-1.5">
+        {values.map((n) => {
+          const selected = value === n;
+          const filled = value !== undefined && value !== null && n <= value;
+          return (
+            <button
+              key={n}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              aria-label={`${n} ${unit}`}
+              onClick={() => onPick(n)}
+              className={`group flex flex-1 flex-col items-center gap-2 rounded-sm ${FOCUS_RING}`}
+            >
+              <span
+                className={`h-14 w-full rounded-sm transition-colors duration-150 ${
+                  filled ? "bg-brand" : "bg-surface-2 group-hover:bg-line-strong"
+                }`}
+              />
+              <span className={`text-sm tabular-nums ${selected ? "font-semibold text-fg" : "text-muted"}`}>{n}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

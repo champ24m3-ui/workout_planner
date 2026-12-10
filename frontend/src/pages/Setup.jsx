@@ -2,74 +2,19 @@
 // /setup = ครบทุกขั้น (หลังสมัคร / ตั้งค่าใหม่) · /programs/new = เฉพาะขั้นของโปรแกรม
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import {
-  ArrowLeft,
-  ArrowUpDown,
-  Building2,
-  Dumbbell,
-  PersonStanding,
-  Repeat,
-  Sparkles,
-} from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { getProfile } from "../api/profile";
 import { getEquipment, getExercises, getUserEquipment } from "../api/equipment";
 import { listWeights } from "../api/body";
 import { toNumber } from "../lib/format";
+import { BIRTH_YEAR_RANGE, FOCUS, GOALS, LEVELS, LOCATION_PRESET, LOCATIONS, MINUTES, STYLES } from "../lib/setupOptions";
 import { BTN_GHOST, BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING, INPUT } from "../lib/ui";
 import { ChipGroup, ChoiceList, NumberGrid, Ruler, YearPicker } from "../components/setup/Controls";
 import PlanBuilder from "../components/setup/PlanBuilder";
 import { ErrorBox, Spinner } from "../components/Feedback";
 
 const STORE = "wrkt.setup";
-const THIS_YEAR = new Date().getFullYear();
 
-const LEVELS = [
-  { value: "Beginner", label: "มือใหม่", hint: "เพิ่งเริ่ม" },
-  { value: "Novice", label: "เริ่มคล่อง", hint: "ทำท่าพื้นฐานได้" },
-  { value: "Intermediate", label: "ระดับกลาง", hint: "เล่นสม่ำเสมอ ท่าถูกต้อง" },
-  { value: "Advanced", label: "ขั้นสูง", hint: "ฝึกตามโปรแกรมจริงจัง" },
-  { value: "Expert", label: "ผู้เชี่ยวชาญ", hint: "เทรนเนอร์ / นักกีฬา" },
-];
-const LOCATIONS = [
-  { value: "gym", label: "ยิม", hint: "เครื่อง ฟรีเวท ครบ", icon: Building2 },
-  { value: "home_limited", label: "บ้าน มีอุปกรณ์", hint: "ดัมเบล ยางยืด ฯลฯ", icon: Dumbbell },
-  { value: "home_none", label: "บ้าน ไม่มีอุปกรณ์", hint: "ใช้น้ำหนักตัว", icon: PersonStanding },
-];
-// อุปกรณ์ที่เลือกให้ก่อนตามสถานที่ (ผู้ใช้แก้ได้ในขั้นถัดไป)
-const LOCATION_PRESET = {
-  gym: [1, 2, 3, 4, 5, 8, 9, 10, 17, 18],
-  home_limited: [1, 2, 9],
-  home_none: [1],
-};
-const GOALS = [
-  { value: "Build muscle", label: "เพิ่มกล้ามเนื้อ" },
-  { value: "Lose fat", label: "ลดไขมัน" },
-  { value: "Lose fat and build muscle", label: "ลดไขมัน + เพิ่มกล้าม" },
-  { value: "Maintain weight", label: "คงน้ำหนัก" },
-  { value: "General fitness", label: "สุขภาพทั่วไป" },
-];
-const FOCUS = [
-  { value: "Chest", label: "อก" },
-  { value: "Back", label: "หลัง" },
-  { value: "Shoulders", label: "ไหล่" },
-  { value: "Biceps", label: "หน้าแขน" },
-  { value: "Triceps", label: "หลังแขน" },
-  { value: "Legs", label: "ขา" },
-  { value: "Core", label: "หน้าท้อง" },
-];
-const MINUTES = [
-  { value: 30, label: "30 นาที" },
-  { value: 45, label: "45 นาที" },
-  { value: 60, label: "1 ชั่วโมง", badge: "แนะนำ" },
-  { value: 90, label: "1 ชั่วโมงครึ่ง" },
-  { value: 120, label: "2 ชั่วโมง" },
-];
-const STYLES = [
-  { value: "auto", label: "ให้ระบบเลือก", badge: "แนะนำ", icon: Sparkles, minDays: 1 },
-  { value: "full_body", label: "ทั้งตัวทุกครั้ง", icon: PersonStanding, minDays: 1 },
-  { value: "upper_lower", label: "บน / ล่าง", icon: ArrowUpDown, minDays: 2 },
-  { value: "push_pull_legs", label: "ดัน / ดึง / ขา", icon: Repeat, minDays: 3 },
-];
 const YOGA_MAT = 9;
 
 // ท่าที่ถามสถิติ เลือกตามอุปกรณ์ (มือใหม่ไม่ใช้ Barbell Squat เพราะ generator ข้ามท่าหนักมาก)
@@ -324,7 +269,7 @@ export default function Setup({ mode = "full" }) {
       body = (
         <>
           <QuestionHeader title="เกิดปีไหน?" />
-          <YearPicker value={answers.birthYear} onChange={(y) => set({ birthYear: y })} from={THIS_YEAR - 80} to={THIS_YEAR - 12} />
+          <YearPicker value={answers.birthYear} onChange={(y) => set({ birthYear: y })} from={BIRTH_YEAR_RANGE.from} to={BIRTH_YEAR_RANGE.to} />
         </>
       );
       nextButton = {};
@@ -408,10 +353,11 @@ export default function Setup({ mode = "full" }) {
             unit="วัน"
             values={[1, 2, 3, 4, 5, 6, 7]}
             value={answers.days}
-            onPick={(n) => pick({ days: n, split: STYLES.find((s) => s.value === answers.split)?.minDays > n ? "auto" : answers.split })}
+            onPick={(n) => set({ days: n, split: STYLES.find((s) => s.value === answers.split)?.minDays > n ? "auto" : answers.split })}
           />
         </>
       );
+      nextButton = { disabled: !answers.days };
       break;
     case "minutes":
       body = (
@@ -428,11 +374,12 @@ export default function Setup({ mode = "full" }) {
           <ChoiceList
             name="สไตล์"
             value={answers.split}
-            onPick={(v) => pick({ split: v })}
+            onPick={(v) => set({ split: v })}
             options={STYLES.map((s) => ({ ...s, disabled: daysPerWeek < s.minDays, hint: daysPerWeek < s.minDays ? `ต้อง ${s.minDays} วันขึ้นไป` : null }))}
           />
         </>
       );
+      nextButton = { disabled: !answers.split };
       break;
     case "stretch":
       body = (

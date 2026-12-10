@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-10 — Settings: edit one item at a time; setup days as a week bar
+
+Settings rows (ระดับ, เป้าหมาย, ตาราง, สถานที่, ส่วนสูง / อายุ) are now buttons.
+Each opens a bottom sheet (`components/settings/EditSheet.jsx`) with the same
+controls as setup and a "บันทึก" button. Only changed fields are sent, through
+the existing `PATCH /profile` and `PATCH /user-equipment`; no backend change.
+Editing birth year keeps the saved month and day. If goal, days or minutes
+changed, a dialog asks whether to create a new program (goes to
+`/programs/new`); "ไว้ทีหลัง" keeps the current one. "ตั้งค่าใหม่ทั้งหมด" is
+unchanged. Setup option lists moved from `Setup.jsx` to
+`lib/setupOptions.js` so both pages share them.
+
+Setup: the days question is now a big number with a 7-segment week bar that
+fills up to the chosen day count, instead of a 4-column grid with an empty
+cell. The days and split-style questions no longer auto-advance; they have a
+"ถัดไป" button. Goal and minutes still auto-advance.
+
+Checks: lint 0 warnings; build passes. Not clicked through in a browser by
+Claude; the user opened the pages locally.
+
 ## 2026-12-10 — Logger cards: shorter header with suggestion
 
 Every exercise card header now has only the exercise name and, when there is
