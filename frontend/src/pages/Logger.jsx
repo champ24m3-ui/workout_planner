@@ -365,6 +365,7 @@ function LoggerPage() {
           />
         ))}
       </ol>
+      <p className="mt-3 text-center text-xs text-muted">ปัด set ไปทางซ้ายเพื่อลบ · แตะ set ที่บันทึกแล้วเพื่อแก้</p>
 
       {skipped.length > 0 && (
         <button type="button" onClick={() => setSkipped([])} className={`mt-3 min-h-11 w-full rounded-sm text-sm text-muted hover:text-fg ${FOCUS_RING}`}>

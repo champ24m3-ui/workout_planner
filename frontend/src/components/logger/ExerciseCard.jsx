@@ -1,6 +1,7 @@
 // การ์ดท่าใน Logger: ตาราง SET · ครั้งก่อน · KG · REPS · RPE · ✓
 // ✓ แถวที่ยังไม่บันทึก = บันทึก (ช่องว่างใช้ค่าครั้งก่อน) · แตะแถวที่บันทึกแล้ว = แก้/ลบ
-import { useState } from "react";
+// ปัดแถวไปทางซ้าย = โชว์ปุ่ม "ลบ set" (ทั้งแถวว่างและแถวที่บันทึกแล้ว)
+import { useRef, useState } from "react";
 import { Check, LoaderCircle, Plus, Timer, Trash2, X } from "lucide-react";
 import { addSets, deleteSet, patchSet } from "../../api/sessions";
 import { formatRest, toNumber } from "../../lib/format";
@@ -13,13 +14,60 @@ const CELL_INPUT = `h-11 w-full min-w-0 rounded-sm bg-ink text-center text-base 
 
 const num = (v) => (v === null || v === undefined ? "" : String(toNumber(v)));
 const prevText = (s) => (s ? `${toNumber(s.actual_weight) ?? "BW"} × ${s.actual_reps}` : null);
+const SWIPE = 104; // px ที่แถวเลื่อนไปเมื่อเปิดปุ่มลบ
 
 function SetRow({ n, saved, previous, target, onSave, onDelete }) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ kg: "", reps: "", rpe: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [dx, setDx] = useState(0); // 0 = ปิด, -SWIPE = เปิดปุ่มลบ
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef(null);
+  const swallowClick = useRef(false);
   const open = !saved || editing;
+
+  function onPointerDown(e) {
+    swallowClick.current = false;
+    if (busy || editing) return;
+    drag.current = { x: e.clientX, y: e.clientY, base: dx, moved: false };
+  }
+
+  function onPointerMove(e) {
+    const d = drag.current;
+    if (!d) return;
+    const mx = e.clientX - d.x;
+    if (!d.moved) {
+      if (Math.abs(mx) < 8) return;
+      if (Math.abs(e.clientY - d.y) > Math.abs(mx)) {
+        drag.current = null; // เลื่อนขึ้นลง = scroll หน้า ไม่ใช่ปัด
+        return;
+      }
+      d.moved = true;
+      setDragging(true);
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    setDx(Math.min(0, Math.max(-SWIPE * 1.5, d.base + mx)));
+  }
+
+  function onPointerUp() {
+    const d = drag.current;
+    drag.current = null;
+    if (!d?.moved) return;
+    swallowClick.current = true; // การปัดไม่นับเป็นการแตะปุ่มในแถว
+    setDragging(false);
+    setDx((x) => (x < -SWIPE / 2 ? -SWIPE : 0));
+  }
+
+  function onClickCapture(e) {
+    // แตะแถวที่เปิดปุ่มลบอยู่ = ปิดกลับ ไม่ทำอย่างอื่น
+    if (swallowClick.current || dx !== 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!swallowClick.current) setDx(0);
+      swallowClick.current = false;
+    }
+  }
 
   function startEdit() {
     setForm({ kg: num(saved.actual_weight), reps: String(saved.actual_reps), rpe: num(saved.rpe) });
@@ -62,6 +110,7 @@ function SetRow({ n, saved, previous, target, onSave, onDelete }) {
     } catch (err) {
       setError(err.message);
       setBusy(false);
+      setDx(0);
     }
   }
 
@@ -69,8 +118,30 @@ function SetRow({ n, saved, previous, target, onSave, onDelete }) {
   const repsHint = previous ? String(previous.actual_reps) : target.reps;
 
   return (
-    <li>
-      <div className={`${GRID} rounded-sm py-1 ${saved && !editing ? "bg-surface-2" : ""}`}>
+    <li className="relative overflow-hidden rounded-sm">
+      {dx !== 0 && (
+        <div className="absolute inset-y-0 right-0 flex items-center pr-1">
+          <button
+            type="button"
+            onClick={remove}
+            disabled={busy}
+            className={`flex h-11 items-center gap-1.5 rounded-full bg-danger px-4 text-sm font-semibold text-on-brand ${FOCUS_RING}`}
+            style={{ width: SWIPE - 8 }}
+          >
+            {busy ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />}
+            ลบ set
+          </button>
+        </div>
+      )}
+      <div
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onClickCapture={onClickCapture}
+        style={{ transform: `translateX(${dx}px)` }}
+        className={`${GRID} relative touch-pan-y rounded-sm py-1 ${dragging ? "" : "transition-transform duration-200"} ${saved && !editing ? "bg-surface-2" : "bg-surface"}`}
+      >
         {editing ? (
           <button type="button" onClick={remove} disabled={busy} aria-label={`ลบ set ${n}`} className={`flex h-11 items-center justify-center rounded-sm text-danger hover:bg-danger-bg ${FOCUS_RING}`}>
             <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -130,19 +201,22 @@ function SetRow({ n, saved, previous, target, onSave, onDelete }) {
 // item = ท่าตามโปรแกรม (program_exercise) หรือ null ถ้าเป็นท่าที่เพิ่มเอง
 // onRemove: เอาท่านี้ออกจากการฝึกครั้งนี้ (Logger ถามยืนยันถ้ามี set แล้ว)
 export default function ExerciseCard({ exercise, exerciseId, item, sets, previousSets, sessionId, onSession, onReload, onRest, onRemove }) {
-  const [extraRows, setExtraRows] = useState(0);
   const target = {
     sets: item?.target_sets ?? 3,
     reps: item ? `${item.rep_min}–${item.rep_max}` : "ครั้ง",
     weight: item?.target_weight ?? null,
     rest: item?.target_rest_seconds ?? 90,
   };
+  // แถวว่าง: แต่ละแถวมี id ของตัวเอง ปัดลบแถวไหนก็หายแถวนั้น (ตัวเลขที่พิมพ์ไว้ในแถวอื่นไม่เลื่อน)
+  const nextBlankId = useRef(0);
+  const newBlanks = (count) => Array.from({ length: count }, () => nextBlankId.current++);
+  const [blanks, setBlanks] = useState(() => newBlanks(Math.max(target.sets - sets.length, 0)));
+  const dropBlank = (id) => setBlanks((b) => b.filter((x) => x !== id));
   const savedSorted = [...sets].sort((x, y) => x.set_number - y.set_number || x.set_log_id - y.set_log_id);
   const maxSaved = Math.max(0, ...sets.map((s) => s.set_number));
-  const pending = Math.max(target.sets - sets.length, 0) + extraRows;
   const done = sets.length;
 
-  async function save(payload, saved) {
+  async function save(payload, saved, blankId) {
     if (saved) {
       onSession(await patchSet(sessionId, saved.set_log_id, payload));
       return;
@@ -154,7 +228,7 @@ export default function ExerciseCard({ exercise, exerciseId, item, sets, previou
           { exercise_id: exerciseId, program_exercise_id: item?.program_exercise_id ?? null, set_number: setNumber, ...payload },
         ]),
       );
-      if (extraRows > 0 && sets.length + 1 > target.sets) setExtraRows(extraRows - 1);
+      dropBlank(blankId); // แถวว่างนี้กลายเป็นแถวที่บันทึกแล้ว
       onRest(target.rest);
     } catch (err) {
       if (err.status === 409) {
@@ -165,15 +239,15 @@ export default function ExerciseCard({ exercise, exerciseId, item, sets, previou
     }
   }
 
-  async function remove(saved) {
-    await deleteSet(sessionId, saved.set_log_id); // 204
+  async function removeSaved(saved) {
+    await deleteSet(sessionId, saved.set_log_id); // 204 · แถวหายไปเลย ไม่กลายเป็นแถวว่าง
     await onReload();
   }
 
-  // แถวที่บันทึกแล้ว (เรียงตามเลข set) ตามด้วยแถวว่างจนครบเป้า + แถวที่กดเพิ่ม
+  // แถวที่บันทึกแล้ว (เรียงตามเลข set) ตามด้วยแถวว่าง
   const rowsList = [
-    ...savedSorted.map((saved) => ({ key: `s${saved.set_log_id}`, n: saved.set_number, saved })),
-    ...Array.from({ length: pending }, (_, i) => ({ key: `p${i}`, n: maxSaved + i + 1, saved: null })),
+    ...savedSorted.map((saved) => ({ key: `s${saved.set_log_id}`, n: saved.set_number, saved, blankId: null })),
+    ...blanks.map((id, i) => ({ key: `p${id}`, n: maxSaved + i + 1, saved: null, blankId: id })),
   ];
 
   return (
@@ -213,12 +287,20 @@ export default function ExerciseCard({ exercise, exerciseId, item, sets, previou
 
       <ol className="space-y-1">
         {rowsList.map((r, i) => (
-          <SetRow key={r.key} n={r.n} saved={r.saved} previous={previousSets[i] ?? null} target={target} onSave={save} onDelete={remove} />
+          <SetRow
+            key={r.key}
+            n={r.n}
+            saved={r.saved}
+            previous={previousSets[i] ?? null}
+            target={target}
+            onSave={(payload, saved) => save(payload, saved, r.blankId)}
+            onDelete={() => (r.saved ? removeSaved(r.saved) : dropBlank(r.blankId))}
+          />
         ))}
       </ol>
 
       <div className="grid grid-cols-[1fr_auto] gap-2 pt-1">
-        <button type="button" onClick={() => setExtraRows(extraRows + 1)} className={`flex min-h-11 items-center justify-center gap-1.5 rounded-sm bg-surface-2 text-sm font-medium hover:bg-line-strong ${FOCUS_RING}`}>
+        <button type="button" onClick={() => setBlanks((b) => [...b, ...newBlanks(1)])} className={`flex min-h-11 items-center justify-center gap-1.5 rounded-sm bg-surface-2 text-sm font-medium hover:bg-line-strong ${FOCUS_RING}`}>
           <Plus className="h-4 w-4" aria-hidden="true" />
           เพิ่ม set
         </button>

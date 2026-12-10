@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-10 — Logger: swipe a set left to delete it
+
+In `ExerciseCard.jsx`, swiping a set row left past half way leaves it open with
+a red "ลบ set" button behind it. Tapping the open row closes it. This works for
+empty rows (the row is just removed) and saved rows (the existing
+`DELETE /sessions/{id}/sets/{set_log_id}`; the row disappears instead of
+turning back into an empty row). Built on pointer events with
+`touch-action: pan-y`, so a vertical swipe still scrolls the page; no new
+library. Each empty row now has its own id (`blanks` instead of `extraRows`),
+so the row you swipe away is the one removed and numbers typed in other rows
+stay put. Keyboard users still delete a saved set by tapping it and pressing
+🗑. A hint line under the list in `Logger.jsx`. No backend or DB change. Not
+built or run here (no Node.js on this machine).
+
 ## 2026-12-10 — Cleanup, red danger buttons, demo script for new features
 
 Removed `pages/NewProgram.jsx` and `pages/Onboarding.jsx`: nothing imported
