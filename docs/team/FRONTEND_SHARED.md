@@ -22,7 +22,8 @@ Onboarding (Beginner, เลือกอุปกรณ์) → เลือก�
 กด "เริ่มฝึกวันนี้" → บันทึก set (น้ำหนัก/reps/RPE/RIR/พัก) → จบการฝึก → ดูประวัติ
 
 **ไม่ทำใน demo** (ใส่ในสไลด์ "แผนต่อไป"): AI generation, Statistics (1RM/Volume),
-Auto-regulation, สมัครสมาชิก (มีแค่ login 2 บัญชีที่กำหนดไว้), deploy ขึ้น server, Preferences (favorite/excluded)
+Auto-regulation, สมัครสมาชิก (มีแค่ login 2 บัญชีที่กำหนดไว้), deploy ขึ้น server
+(Preferences favorite/excluded มี API แล้ว 2026-12-10 ดูข้อ 5 "Preferences")
 
 ## 2. กฎสำคัญ (ห้ามละเมิด)
 
@@ -214,6 +215,16 @@ Field และค่าที่รับ (ต้องสะกดตรงท
 
 PATCH `/user-equipment`: ห้ามส่งทั้งสอง list ว่าง (422), ห้ามมี id ซ้ำ หรืออยู่ทั้งสอง list
 Bodyweight **ไม่ถูกเลือกอัตโนมัติ** ต้องเลือกเองเหมือนอุปกรณ์อื่น
+
+### Preferences — ท่าที่ชอบ / ไม่เอา (ใหม่ 2026-12-10)
+| Method | Path | หมายเหตุ |
+| --- | --- | --- |
+| GET | `/preferences` | `[{exercise_id, exercise_name, muscle_group, equipment_id, preference_type}]` ท่าที่ไม่ได้ตั้งค่า = ไม่อยู่ในรายการ |
+| PUT | `/preferences/{exercise_id}` | `{"preference_type": "favorite"}` หรือ `"excluded"` → 200 แถวนั้น · ตั้งซ้ำ = สลับค่า · ท่าที่มองไม่เห็น → 404 · ค่าอื่น → 422 |
+| DELETE | `/preferences/{exercise_id}` | กลับเป็นปกติ → 204 (ไม่มีอยู่แล้วก็ 204) |
+
+ผลกับ generator: `excluded` ไม่ถูกเลือกเลย · `favorite` ถูกเลือกก่อนท่าอื่นในกลุ่มกล้ามเดียวกัน
+(ยังสลับท่าให้หลากหลายข้ามวันเหมือนเดิม) · มีผลกับร่างที่สร้าง**ครั้งต่อไป** ไม่แก้โปรแกรมที่บันทึกแล้ว
 
 ### Programs
 | Method | Path | หมายเหตุ |

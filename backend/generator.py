@@ -148,7 +148,7 @@ def day_slots(day_type, focus):
 
 def pick_day(day_type, pool, count, times_used, rng, focus=(), records=None):
     """Fill one day slot by slot. Prefer exercises used less in this program,
-    then ones the user has a record for, then compounds."""
+    then the user's favorites, then ones the user has a record for, then compounds."""
     records = records or {}
     chosen = []
     for group in day_slots(day_type, focus):
@@ -159,6 +159,7 @@ def pick_day(day_type, pool, count, times_used, rng, focus=(), records=None):
             continue
         rng.shuffle(candidates)
         candidates.sort(key=lambda e: (times_used.get(e["exercise_id"], 0),
+                                       not e.get("is_favorite"),
                                        e["exercise_id"] not in records,
                                        e.get("mechanics") != "Compound"))
         chosen.append(candidates[0])

@@ -15,6 +15,22 @@ now say "ฝึกอิสระ". New `programDayNames()` and `sessionDayName(
 headless Chrome as ping: all 4 rows match the days worked out separately from
 the API (Upper, Upper, Lower, Upper).
 
+## 2026-12-10 — Exercise preferences API; generator uses favorites
+
+New `backend/preferences.py`: `GET /preferences`, `PUT /preferences/{exercise_id}`
+(`favorite` or `excluded`, one `INSERT ... ON DUPLICATE KEY UPDATE`), and
+`DELETE /preferences/{exercise_id}` (204). Only exercises the user can see
+(system or their own) can be set; others → 404. The generator's eligible-exercise
+query now also returns `is_favorite`, and favorites are picked before other
+exercises of the same muscle group (after "used less in this program"). Excluded
+exercises were already skipped. Uses the existing table; no schema or seed change.
+
+Checks: 106 unit tests pass (new `tests/test_preferences.py` and a generator
+favorite test). On the real local MySQL, inside a rolled-back transaction:
+insert favorite, switch favorite → excluded, the list query, `is_favorite` = 1
+and the excluded exercise absent from the eligible list; 0 rows remained after
+rollback. Frontend page is on branch `feat/exercise-preferences`.
+
 ## 2026-12-10 — Settings: edit one item at a time; setup days as a week bar
 
 Settings rows (ระดับ, เป้าหมาย, ตาราง, สถานที่, ส่วนสูง / อายุ) are now buttons.
