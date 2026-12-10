@@ -184,6 +184,20 @@ Rules set by person 1. `generator.prescription(level, training_days)`:
 - Starting `target_weight` from records uses the new rep_max/RPE. No API,
   schema or SQL change.
 
+### 2026-12-10 update — weight suggestions
+
+`GET /programs/{id}/suggestions` (`backend/suggestions.py`), read-only on
+`connect()`: `read_program` (404 if not the user's), then one SELECT on
+`set_logs JOIN workout_sessions` for the program's exercise IDs. A correlated
+subquery (`ORDER BY session_date DESC, start_time DESC, session_id DESC
+LIMIT 1`) keeps only each exercise's most recent finished session
+(`end_time IS NOT NULL`) with a weighted set (`actual_weight > 0`). The
+heaviest load, the fewest reps at it and the highest RPE at it go to
+`suggest()`: RPE 10 and reps < rep_min → −10% if reps < 5, else −5%; reps >
+rep_max and RPE ≥ 2 under target → +10%; reps > rep_max or RPE under target →
++5%; otherwise keep. Rounded down to 0.5 kg, at least 0.5 kg change, capped at
+999.5. Exercises without weighted history are omitted. No schema change.
+
 The sections labeled original or proposed below preserve the earlier planning
 baseline; the current updates supersede them for Tasks 2.1–2.3.
 

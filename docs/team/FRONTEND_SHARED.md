@@ -225,6 +225,7 @@ Bodyweight **ไม่ถูกเลือกอัตโนมัติ** ต�
 | DELETE | `/programs/{id}?confirm=true` | **ลบทั้งโปรแกรม** → 204 · ไม่ใส่ `confirm=true` → 422 · ไม่ใช่ของเรา/ไม่มี → 404 (ใหม่ 2026-12-10) |
 | POST | `/programs/{id}/exercises` | **เพิ่มท่า** ต่อท้ายวันนั้น → 201 ProgramDetail ทั้งก้อน (ใหม่) |
 | DELETE | `/programs/{id}/exercises/{program_exercise_id}` | **ลบท่า** → 200 ProgramDetail ทั้งก้อน (ใหม่) |
+| GET | `/programs/{id}/suggestions` | **แนะนำน้ำหนัก** จากครั้งก่อน ดูข้อ 7 "แนะนำน้ำหนัก" (ใหม่ 2026-12-10) |
 
 แต่ละ item ใน `exercises[]`: `program_exercise_id, exercise_id, day_order, exercise_order,
 target_sets, rep_min, rep_max, target_weight, target_rpe, target_rest_seconds`
@@ -437,6 +438,31 @@ Errors: 404 ยังไม่มี profile · 422 profile ไม่ครบ /
 **ลบทั้งโปรแกรม** `DELETE /programs/{id}?confirm=true` → 204 → กลับไปหน้า `/programs`
 - dialog ยืนยัน เช่น "ลบโปรแกรมนี้? ประวัติการฝึกจะยังอยู่"
 - ท่าในโปรแกรมหายตาม แต่ session/set ที่เคยบันทึก**ยังอยู่**ใน History (แค่ไม่ผูกกับโปรแกรมแล้ว)
+
+### แนะนำน้ำหนักจากครั้งก่อน (ใหม่ 2026-12-10, หน้า Logger)
+`GET /programs/{id}/suggestions` → 200 list (อ่านอย่างเดียว) · โปรแกรมไม่ใช่ของเรา → 404 · ไม่ login → 401
+```json
+[{"program_exercise_id": 81, "exercise_id": 101, "last_session_date": "2026-12-08",
+  "last_weight": "60.00", "last_reps": 11, "last_rpe": "7.0", "change_percent": 5,
+  "suggested_weight": "63.0", "reason": "ทำได้ 11 ครั้ง เกินเป้า 10 → เพิ่มน้ำหนัก"}]
+```
+- 1 ตัวต่อท่าในโปรแกรม **เฉพาะท่าที่เคยบันทึกพร้อมน้ำหนัก** ใน workout ที่กด "เสร็จ" แล้ว
+  (workout ที่เปิดอยู่ไม่นับ) · ท่าที่ไม่มีประวัติ/ท่า bodyweight → ไม่มีในรายการ ไม่ต้องแสดงอะไร
+- ตัวเลขทศนิยมเป็น string (เหมือน endpoint อื่น) → ใช้ `toNumber`
+- `change_percent`: `10`, `5`, `0`, `-5`, `-10` · `reason` เป็นข้อความไทยพร้อมแสดง
+- แสดงในการ์ดท่าของ Logger เช่น "แนะนำ 63 kg (+5%) · ทำได้ 11 ครั้ง เกินเป้า 10" ·
+  `change_percent` = 0 → "ใช้น้ำหนักเดิม 60 kg" · ใส่เป็น placeholder ของช่อง kg แทนน้ำหนักเป้าได้
+- เรียก 1 ครั้งตอนเปิด Logger ที่มี `programId` · error → ไม่ต้องแสดงคำแนะนำ (ฝึกต่อได้ตามปกติ)
+
+กฎ (คนที่ 1 ตกลงแล้ว): ดู set ที่หนักที่สุดของครั้งก่อน, reps = น้อยสุดที่น้ำหนักนั้น, RPE = สูงสุด
+| ครั้งก่อน | แนะนำ |
+| --- | --- |
+| reps เกิน `rep_max` และ RPE ต่ำกว่าเป้า ≥ 2 | +10% |
+| reps เกิน `rep_max` หรือ RPE ต่ำกว่าเป้า | +5% |
+| อยู่ในเป้า | เท่าเดิม |
+| RPE 10 และ reps ต่ำกว่า `rep_min` (ยังได้ ≥ 5) | −5% |
+| RPE 10 และ reps < 5 | −10% |
+ปัดลงทีละ 0.5 kg แต่เปลี่ยนอย่างน้อย 0.5 kg เสมอ
 
 ### แสดงชื่อวันในโปรแกรมที่บันทึกแล้ว
 `program_type` ของโปรแกรมที่ generate จะเป็นชื่อวันคั่นด้วย `/` เรียงตาม `day_order`

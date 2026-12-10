@@ -12,6 +12,19 @@ Checks: lint 0 warnings; build passes; headless Chrome as ping passed 5/5 (all
 9 values, no overflow, "เสร็จ" fills the RPE cell). The test session was
 deleted; ping's own sessions were not touched.
 
+## 2026-12-10 — Weight suggestions from the last workout (backend)
+
+New `GET /programs/{id}/suggestions` in `backend/suggestions.py` (option B,
+rules agreed with person 1): for each program exercise, the last finished
+session's heaviest set decides +10/+5/0/−5/−10% (see BACKEND_SPEC and
+FRONTEND_SHARED §7 "แนะนำน้ำหนัก"). Read-only, one new SELECT with a
+correlated subquery; no schema change. `backend/tests/test_suggestions.py`
+covers the rule table, rounding and limits, the hardest-set pick, and the
+endpoint (200, 404, 401 before SQL, 503 without leaking). 100 backend tests
+pass. On the local MySQL, inside a transaction that was rolled back, the
+query picked the newest finished session and ignored the open one; the DB
+still had 0 sessions afterwards. Frontend display is not done yet.
+
 ## 2026-12-10 — Weight trend card on the home page
 
 Frontend only (`GET /body-measurements`), modelled on a smart-scale app
