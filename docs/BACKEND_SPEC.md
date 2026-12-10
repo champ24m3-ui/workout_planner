@@ -171,6 +171,19 @@ No schema change; relies on the existing foreign keys.
 - 94 unit tests pass; a live run on the local DB confirmed CASCADE/SET NULL
   behaviour and cleaned up its rows.
 
+### 2026-12-10 update — generator sets/reps by level and training days
+
+Rules set by person 1. `generator.prescription(level, training_days)`:
+- Beginner/Novice (levels 1–2): 3 sets × 8–10 reps, `target_rpe` 8.
+- Intermediate/Advanced/Expert (levels 3–5): 6–8 reps to failure
+  (`target_rpe` 10); 2 sets if the program has 3+ days, 3 sets if 1–2 days.
+- `training_days` is the number of days in the generated program (custom days
+  count), not `days_per_week`.
+- `primary_goal` now decides only `target_rest_seconds` (`REST_SECONDS`, same
+  values as before: 180/120/90/120/150). It replaces `PRESCRIPTIONS`.
+- Starting `target_weight` from records uses the new rep_max/RPE. No API,
+  schema or SQL change.
+
 The sections labeled original or proposed below preserve the earlier planning
 baseline; the current updates supersede them for Tasks 2.1–2.3.
 

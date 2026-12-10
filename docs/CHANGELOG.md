@@ -74,6 +74,19 @@ Chrome passed 7/7 on ping's real data plus intercepted mock data (multi-day
 and single entry), so no test weight was written; there is no delete API for
 weigh-ins.
 
+## 2026-12-10 — Generator: sets/reps by level and training days
+
+Person 1's new rule replaces the goal-based sets/reps. Levels 1–2 get
+3 × 8–10 at RPE 8. Levels 3–5 get 6–8 reps to failure (RPE 10): 2 sets when the
+program has 3+ days, 3 sets when it has 1–2. The goal now only sets rest
+(`REST_SECONDS`, unchanged values). New `prescription()` in
+`backend/generator.py`; the test for it covers all 5 levels, both day
+bands and a 2-day custom plan with 4 days in the profile. The records test now
+expects 83.0 kg (10 reps at RPE 8) instead of 89.5. DEMO_SCRIPT and
+PERSON3_LOGGER_DEMO wording updated; BACKEND_SPEC has an update section. No
+API, schema or SQL change. 95 backend tests pass. Programs saved before this
+keep their old numbers.
+
 ## 2026-12-10 — Cleanup, red danger buttons, demo script for new features
 
 Removed `pages/NewProgram.jsx` and `pages/Onboarding.jsx`: nothing imported
