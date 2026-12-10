@@ -26,13 +26,14 @@ PING = {"user_id": 3, "username": "ping", "name": "Ping", "password_hash": hash_
 
 class PasswordAndTokenTests(unittest.TestCase):
     def test_hash_is_salted_and_verifies(self):
-        first, second = hash_password("abc"), hash_password("abc")
+        # "pw-xyz" has non-hex letters, so it can never appear inside the hex hash by chance
+        first, second = hash_password("pw-xyz"), hash_password("pw-xyz")
         self.assertNotEqual(first, second)  # random salt
-        self.assertNotIn("abc", first)
-        self.assertTrue(verify_password("abc", first))
-        self.assertFalse(verify_password("abd", first))
+        self.assertNotIn("pw-xyz", first)
+        self.assertTrue(verify_password("pw-xyz", first))
+        self.assertFalse(verify_password("pw-xyy", first))
         for stored in (None, "", "plain-text", "md5$1$x$y"):
-            self.assertFalse(verify_password("abc", stored))
+            self.assertFalse(verify_password("pw-xyz", stored))
 
     def test_token_round_trip_tamper_and_expiry(self):
         token = make_token(3, now=1000)

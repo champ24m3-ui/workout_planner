@@ -220,7 +220,10 @@ Bodyweight **ไม่ถูกเลือกอัตโนมัติ** ต�
 | GET | `/programs` | รายการ header เรียงใหม่สุดก่อน |
 | GET | `/programs/{id}` | header + `exercises[]` เรียงตาม `day_order`, `exercise_order` |
 | POST | `/programs` | บันทึกโปรแกรม (ใช้บันทึกร่างจาก generator และสร้างโปรแกรมทดสอบ) |
-| POST | `/programs/generate/preview` | สร้างร่างโปรแกรม **ไม่บันทึก** — คนที่ 1 กำลังทำ ดูข้อ 7 |
+| POST | `/programs/generate/preview` | สร้างร่างโปรแกรม **ไม่บันทึก** ดูข้อ 7 |
+| DELETE | `/programs/{id}?confirm=true` | **ลบทั้งโปรแกรม** → 204 · ไม่ใส่ `confirm=true` → 422 · ไม่ใช่ของเรา/ไม่มี → 404 (ใหม่ 2026-12-10) |
+| POST | `/programs/{id}/exercises` | **เพิ่มท่า** ต่อท้ายวันนั้น → 201 ProgramDetail ทั้งก้อน (ใหม่) |
+| DELETE | `/programs/{id}/exercises/{program_exercise_id}` | **ลบท่า** → 200 ProgramDetail ทั้งก้อน (ใหม่) |
 
 แต่ละ item ใน `exercises[]`: `program_exercise_id, exercise_id, day_order, exercise_order,
 target_sets, rep_min, rep_max, target_weight, target_rpe, target_rest_seconds`
@@ -399,8 +402,40 @@ Response **200**:
 Errors: 404 ยังไม่มี profile · 422 profile ไม่ครบ / ไม่มีอุปกรณ์ / ไม่มีท่าที่เล่นได้ /
 สไตล์ใช้กับจำนวนวันนี้ไม่ได้ / `days` ผิด (ข้อความใน `detail` อ่านแล้วเข้าใจได้ ให้แสดงตรง ๆ)
 
+### แก้ร่างก่อนบันทึก: ลบ/เพิ่มท่า (แบบ 1 — backend ไม่ต้องเพิ่มอะไร)
+ร่างยังไม่อยู่ใน DB เป็นแค่ JSON ใน state ของหน้า → แก้ `program.exercises` ได้เลยก่อนกดบันทึก
+1. ปุ่ม 🗑 ข้างท่า → เอา item นั้นออกจาก `program.exercises`
+2. ปุ่ม "+ เพิ่มท่า" ในแต่ละวัน → เลือกจาก `GET /exercises/eligible` (ค้นหาตามชื่อ/กลุ่มกล้ามได้) →
+   สร้าง item ใหม่ `{exercise_id, day_order: วันนั้น, exercise_order, target_sets, rep_min, rep_max,
+   target_weight: null, target_rpe, target_rest_seconds}` โดย**คัดลอก sets/reps/RPE/พัก จากท่าอื่นในวันเดียวกัน**
+3. ก่อนบันทึก **เรียง `exercise_order` ใหม่เป็น 1, 2, 3, … ในแต่ละวัน** (ห้ามซ้ำในวันเดียวกัน)
+4. แต่ละวันต้องเหลืออย่างน้อย 1 ท่า (ซ่อนปุ่ม 🗑 ถ้าเหลือท่าเดียว)
+- ถ้ากด "สุ่มท่าใหม่"/เปลี่ยนประเภทวันหลังแก้ ร่างที่แก้เองจะถูกแทนที่ → ถามยืนยันก่อน
+- `POST /programs` ตรวจซ้ำให้: ท่าที่อุปกรณ์ไม่รองรับ / ลำดับซ้ำ → 422 และไม่บันทึกอะไรเลย
+
 ### บันทึก
 `POST /programs` ด้วย `response.program` → 201 ProgramDetail → ไป `/programs/<program_id>`
+
+### แก้โปรแกรมที่บันทึกแล้ว (แบบ 2 — หน้า Program View, ใหม่ 2026-12-10)
+**เพิ่มท่า** `POST /programs/{id}/exercises`:
+```json
+{"exercise_id": 12, "day_order": 2, "target_sets": 3, "rep_min": 8, "rep_max": 12,
+ "target_weight": null, "target_rpe": 8, "target_rest_seconds": 90}
+```
+- **ไม่ต้องส่ง `exercise_order`** (ส่งมา → 422) backend ต่อท้ายวันนั้นให้เอง
+- ตัวเลขทศนิยมส่งเป็น JSON number · `target_weight`/`target_rpe`/`target_rest_seconds` ไม่บังคับ
+- ท่าต้องมาจาก `GET /exercises/eligible` ไม่งั้น 422 `"Program contains unavailable exercises."`
+- ตอบ 201 พร้อมโปรแกรมทั้งก้อน → เอามาแทน state ได้เลย ไม่ต้อง GET ใหม่
+
+**ลบท่า** `DELETE /programs/{id}/exercises/{program_exercise_id}` → 200 โปรแกรมทั้งก้อน
+- ท่าสุดท้ายของโปรแกรมลบไม่ได้ → **409** (ให้ลบทั้งโปรแกรมแทน) · ไม่มีท่านี้ในโปรแกรม → 404
+- ถามยืนยันก่อนลบ · **ประวัติไม่หาย**: set ที่เคยบันทึกของท่านั้นยังอยู่ในหน้า History
+  (`program_exercise_id` ของ set จะเป็น `null` แต่ `exercise_id` ยังบอกชื่อท่าได้)
+- เลข `exercise_order` อาจเว้นช่อง (1, 3, 4) หลังลบ → แสดงตามลำดับ ไม่ต้องโชว์เลขนี้
+
+**ลบทั้งโปรแกรม** `DELETE /programs/{id}?confirm=true` → 204 → กลับไปหน้า `/programs`
+- dialog ยืนยัน เช่น "ลบโปรแกรมนี้? ประวัติการฝึกจะยังอยู่"
+- ท่าในโปรแกรมหายตาม แต่ session/set ที่เคยบันทึก**ยังอยู่**ใน History (แค่ไม่ผูกกับโปรแกรมแล้ว)
 
 ### แสดงชื่อวันในโปรแกรมที่บันทึกแล้ว
 `program_type` ของโปรแกรมที่ generate จะเป็นชื่อวันคั่นด้วย `/` เรียงตาม `day_order`
@@ -414,7 +449,7 @@ Swagger `POST /programs` (ตัวอย่าง body อยู่ในไฟ
 ถ้า contract จริงต่างจากนี้ คนที่ 1 จะแก้ไฟล์นี้และแจ้งในกลุ่ม
 
 ### ยังไม่ทำใน demo
-สลับท่าทีละท่าในร่าง, แก้โปรแกรมหลังบันทึก, สไตล์แยกวันละส่วน (อก/หลัง/ขา/ไหล่+แขน),
+แก้ sets/reps ของท่าที่บันทึกแล้ว (ให้ลบแล้วเพิ่มใหม่แทน), ย้ายลำดับท่า, สไตล์แยกวันละส่วน (อก/หลัง/ขา/ไหล่+แขน),
 body type/body fat, น้ำหนักเป้าหมาย/pace/แคลอรี่ (ต้องแก้ schema — **อย่าทำหน้าถาม**)
 
 ## 8. Git workflow (สำหรับคนที่เพิ่งเคยทำทีม)

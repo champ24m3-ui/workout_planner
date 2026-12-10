@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-10 — Delete programs, add/remove exercises in saved programs
+
+No schema change. `backend/programs.py`: `DELETE /programs/{id}?confirm=true`
+(one DELETE; FKs cascade `program_exercises` and set session/set links to
+NULL so history stays), `POST /programs/{id}/exercises` (appends to the end of
+a day; same availability check as create, now shared as `check_available`) and
+`DELETE /programs/{id}/exercises/{program_exercise_id}` (409 for the last
+exercise). Draft editing before save needs no backend change; steps for
+person 2 in FRONTEND_SHARED.md §5 and §7. 94 unit tests pass (5 new). Live run
+on the local DB as `ping`: add 201, removing a logged exercise kept its set
+(program_exercise_id NULL), deleting the program removed its exercises and set
+the session's program_id to NULL; all test rows were removed afterwards.
+
 ## 2026-12-10 — Demo login with two accounts
 
 No schema change. `backend/seed_users.py` upserts `ajgas` and `ping` into

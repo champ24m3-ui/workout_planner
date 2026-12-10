@@ -148,6 +148,29 @@ No schema change. Two accounts (`ajgas`, `ping`) are added by
 - Unit tests (89) and all four disposable MySQL verify runners pass
   (profile 7, equipment 10, program 11, session 18).
 
+### 2026-12-10 update — delete programs, add/remove program exercises
+
+No schema change; relies on the existing foreign keys.
+- `DELETE /programs/{id}?confirm=true` → 204. One statement
+  `DELETE FROM programs WHERE program_id=:program_id AND user_id=:user_id`;
+  `program_exercises` go by `ON DELETE CASCADE`, while
+  `workout_sessions.program_id` and `set_logs.program_exercise_id` become NULL
+  (`ON DELETE SET NULL`), so training history stays. 0 rows → 404. Missing
+  `confirm=true` → 422 before any SQL.
+- `POST /programs/{id}/exercises` `{exercise_id, day_order, target_sets,
+  rep_min, rep_max, target_weight?, target_rpe?, target_rest_seconds?}` (no
+  `exercise_order`) → 201 ProgramDetail. In one transaction: lock the user and
+  the program (`FOR UPDATE`, 404 if not the user's), the same availability
+  check as `POST /programs` (shared `check_available`, 422), then
+  `exercise_order = COALESCE(MAX(exercise_order),0)+1` for that day and INSERT.
+- `DELETE /programs/{id}/exercises/{program_exercise_id}` → 200 ProgramDetail;
+  404 if the item is not in that program; 409 if it is the program's last
+  exercise (same at-least-one rule as creation). Logged sets keep
+  `exercise_id`; their `program_exercise_id` becomes NULL.
+- Saved prescriptions are still not edited in place (remove + add instead).
+- 94 unit tests pass; a live run on the local DB confirmed CASCADE/SET NULL
+  behaviour and cleaned up its rows.
+
 The sections labeled original or proposed below preserve the earlier planning
 baseline; the current updates supersede them for Tasks 2.1–2.3.
 

@@ -1,12 +1,12 @@
-"""Manual demo programs against the unchanged schema; no generation or edits."""
+"""Programs of the logged-in user: create, read, delete, and add/remove exercises (no schema change)."""
 
 import json
 import re
 from datetime import date
 from decimal import Decimal, DecimalException
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Path, Request
+from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
@@ -79,6 +79,26 @@ Effort = Annotated[Decimal, BeforeValidator(decimal_number),
                    WithJsonSchema({"type": "number", "minimum": 1, "maximum": 10,
                                    "multipleOf": 0.1}, mode="validation")]
 CalendarDate = Annotated[date, BeforeValidator(calendar_date)]
+
+
+class ExerciseAdd(BaseModel):
+    """One exercise added to a saved program; the server picks exercise_order (end of that day)."""
+    model_config = ConfigDict(extra="forbid")
+
+    exercise_id: PositiveInt
+    day_order: PositiveInt
+    target_sets: PositiveInt
+    rep_min: PositiveInt
+    rep_max: PositiveInt
+    target_weight: Weight | None = None
+    target_rpe: Effort | None = None
+    target_rest_seconds: Rest | None = None
+
+    @model_validator(mode="after")
+    def rep_range(self):
+        if self.rep_max < self.rep_min:
+            raise ValueError("rep_max must be at least rep_min.")
+        return self
 
 
 class PrescriptionCreate(BaseModel):
@@ -208,24 +228,37 @@ def get_program(program_id: Annotated[int, BeforeValidator(path_integer), Path(g
         raise database_unavailable() from None
 
 
+def check_available(connection, user_id, exercise_ids):
+    """422 unless every exercise exists, is a system or own exercise, and uses selected equipment."""
+    rows = list(connection.execute(text(
+        "SELECT exercise_id, equipment_id, created_by_user_id FROM exercises "
+        "WHERE exercise_id IN :ids ORDER BY exercise_id FOR UPDATE"
+    ).bindparams(bindparam("ids", expanding=True)), {"ids": exercise_ids}).mappings())
+    selected = {row["equipment_id"] for row in connection.execute(text(
+        "SELECT equipment_id FROM user_equipment WHERE user_id=:user_id FOR UPDATE"
+    ), {"user_id": user_id}).mappings()}
+    if (len(rows) != len(exercise_ids) or any(
+        row["created_by_user_id"] not in (None, user_id) or row["equipment_id"] not in selected
+        for row in rows
+    )):
+        raise HTTPException(422, "Program contains unavailable exercises.")
+
+
+def lock_program(connection, user_id, program_id):
+    """404 unless the program belongs to this user; locks it until the transaction ends."""
+    if connection.execute(text(
+        "SELECT program_id FROM programs WHERE program_id=:program_id AND user_id=:user_id FOR UPDATE"
+    ), {"program_id": program_id, "user_id": user_id}).scalar_one_or_none() is None:
+        raise HTTPException(404, "Program not found.")
+
+
 @router.post("", response_model=ProgramDetail, status_code=201)
 def create_program(payload: ProgramCreate, request: Request):
     requested_ids = sorted({item.exercise_id for item in payload.exercises})
     try:
         with request.app.state.database_engine.begin() as connection:
             user_id = current_user_id(request, connection, lock=True)
-            rows = list(connection.execute(text(
-                "SELECT exercise_id, equipment_id, created_by_user_id FROM exercises "
-                "WHERE exercise_id IN :ids ORDER BY exercise_id FOR UPDATE"
-            ).bindparams(bindparam("ids", expanding=True)), {"ids": requested_ids}).mappings())
-            selected = {row["equipment_id"] for row in connection.execute(text(
-                "SELECT equipment_id FROM user_equipment WHERE user_id=:user_id FOR UPDATE"
-            ), {"user_id": user_id}).mappings()}
-            if (len(rows) != len(requested_ids) or any(
-                row["created_by_user_id"] not in (None, user_id) or row["equipment_id"] not in selected
-                for row in rows
-            )):
-                raise HTTPException(422, "Program contains unavailable exercises.")
+            check_available(connection, user_id, requested_ids)
             header = payload.model_dump(exclude={"exercises"}, exclude_unset=True)
             header["user_id"] = user_id
             columns = [name for name in HEADER_COLUMNS if name != "program_id" and name in header]
@@ -244,5 +277,72 @@ def create_program(payload: ProgramCreate, request: Request):
             if response is None:
                 raise RuntimeError("Inserted program could not be read back.")
         return response
+    except SQLAlchemyError:
+        raise database_unavailable() from None
+
+
+ProgramID = Annotated[int, BeforeValidator(path_integer), Path(gt=0, le=2147483647)]
+ItemID = Annotated[int, BeforeValidator(path_integer), Path(gt=0, le=2147483647)]
+
+
+@router.delete("/{program_id}", status_code=204, response_class=Response)
+def delete_program(program_id: ProgramID, request: Request, confirm: Literal["true"] = Query(...)):
+    """One DELETE; the foreign keys do the rest: program_exercises ON DELETE CASCADE (removed),
+    workout_sessions.program_id and set_logs.program_exercise_id ON DELETE SET NULL (history kept)."""
+    try:
+        with request.app.state.database_engine.begin() as connection:
+            user_id = current_user_id(request, connection, lock=True)
+            deleted = connection.execute(text(
+                "DELETE FROM programs WHERE program_id=:program_id AND user_id=:user_id"
+            ), {"program_id": program_id, "user_id": user_id})
+            if deleted.rowcount == 0:
+                raise HTTPException(404, "Program not found.")
+        return Response(status_code=204)
+    except SQLAlchemyError:
+        raise database_unavailable() from None
+
+
+@router.post("/{program_id}/exercises", response_model=ProgramDetail, status_code=201)
+def add_exercise(program_id: ProgramID, payload: ExerciseAdd, request: Request):
+    """Append one exercise to the end of a day (exercise_order = that day's max + 1)."""
+    try:
+        with request.app.state.database_engine.begin() as connection:
+            user_id = current_user_id(request, connection, lock=True)
+            lock_program(connection, user_id, program_id)  # also serializes concurrent adds
+            check_available(connection, user_id, [payload.exercise_id])
+            next_order = connection.execute(text(
+                "SELECT COALESCE(MAX(exercise_order), 0) + 1 FROM program_exercises "
+                "WHERE program_id=:program_id AND day_order=:day_order"
+            ), {"program_id": program_id, "day_order": payload.day_order}).scalar_one()
+            connection.execute(text(
+                "INSERT INTO program_exercises (program_id,exercise_id,day_order,exercise_order,"
+                "target_sets,rep_min,rep_max,target_weight,target_rpe,target_rest_seconds) VALUES "
+                "(:program_id,:exercise_id,:day_order,:exercise_order,:target_sets,:rep_min,:rep_max,"
+                ":target_weight,:target_rpe,:target_rest_seconds)"
+            ), {"program_id": program_id, "exercise_order": next_order, **payload.model_dump()})
+            return read_program(connection, user_id, program_id)
+    except SQLAlchemyError:
+        raise database_unavailable() from None
+
+
+@router.delete("/{program_id}/exercises/{program_exercise_id}", response_model=ProgramDetail)
+def remove_exercise(program_id: ProgramID, program_exercise_id: ItemID, request: Request):
+    """Remove one exercise. Logged sets keep their history: set_logs.program_exercise_id
+    becomes NULL (ON DELETE SET NULL) and set_logs.exercise_id still names the exercise."""
+    try:
+        with request.app.state.database_engine.begin() as connection:
+            user_id = current_user_id(request, connection, lock=True)
+            lock_program(connection, user_id, program_id)
+            items = connection.execute(text(
+                "SELECT program_exercise_id FROM program_exercises WHERE program_id=:program_id"
+            ), {"program_id": program_id}).scalars().all()
+            if program_exercise_id not in items:
+                raise HTTPException(404, "Program exercise not found.")
+            if len(items) == 1:  # same rule as POST /programs: at least one exercise
+                raise HTTPException(409, "A program needs at least one exercise; delete the program instead.")
+            connection.execute(text(
+                "DELETE FROM program_exercises WHERE program_exercise_id=:item AND program_id=:program_id"
+            ), {"item": program_exercise_id, "program_id": program_id})
+            return read_program(connection, user_id, program_id)
     except SQLAlchemyError:
         raise database_unavailable() from None

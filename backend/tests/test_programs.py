@@ -185,5 +185,97 @@ class ProgramTests(unittest.TestCase):
             engine.begin.assert_not_called()
 
 
+def scalar(value):
+    result = MagicMock()
+    result.scalar_one_or_none.return_value = value
+    result.scalar_one.return_value = value
+    return result
+
+
+def scalars(values):
+    result = MagicMock()
+    result.scalars.return_value.all.return_value = values
+    return result
+
+
+def affected(count):
+    result = MagicMock()
+    result.rowcount = count
+    return result
+
+
+ADD = {"exercise_id": 101, "day_order": 1, "target_sets": 3, "rep_min": 8, "rep_max": 12,
+       "target_weight": 20.5}
+SECOND = {**JOINED, "program_exercise_id": 82, "exercise_order": 2, "target_weight": Decimal("20.50")}
+AVAILABLE = [rows_result([{"exercise_id": 101, "equipment_id": 17, "created_by_user_id": None}]),
+             rows_result([{"equipment_id": 17}])]
+
+
+class ProgramEditTests(unittest.TestCase):
+    def test_delete_program_is_one_statement_and_needs_confirm(self):
+        with client_with_database(user_result(), affected(1)) as (client, engine, conn):
+            response = client.delete("/programs/71?confirm=true")
+            self.assertEqual(response.status_code, 204)
+            query, parameters = conn.execute.call_args_list[1].args
+            self.assertEqual(str(query), "DELETE FROM programs WHERE program_id=:program_id AND user_id=:user_id")
+            self.assertEqual(parameters, {"program_id": 71, "user_id": 42})
+            self.assertEqual(conn.execute.call_count, 2)  # children handled by the foreign keys
+            self.assertEqual(engine.begin.return_value.__exit__.call_args.args, (None, None, None))
+        with client_with_database(user_result(), affected(0)) as (client, _, __):
+            self.assertEqual(client.delete("/programs/999?confirm=true").status_code, 404)  # missing or not mine
+        with client_with_database() as (client, engine, _):
+            self.assertEqual(client.delete("/programs/71").status_code, 422)
+            self.assertEqual(client.delete("/programs/71?confirm=yes").status_code, 422)
+            engine.begin.assert_not_called()
+
+    def test_add_exercise_goes_to_the_end_of_that_day(self):
+        results = [user_result(), scalar(71), *AVAILABLE, scalar(2), MagicMock(), rows_result([JOINED, SECOND])]
+        with client_with_database(*results) as (client, _, conn):
+            response = client.post("/programs/71/exercises", json=ADD)
+            self.assertEqual(response.status_code, 201)
+            self.assertEqual(len(response.json()["exercises"]), 2)
+            calls = conn.execute.call_args_list
+            self.assertIn("FOR UPDATE", str(calls[1].args[0]))  # program locked
+            self.assertIn("MAX(exercise_order)", str(calls[4].args[0]))
+            self.assertEqual(calls[4].args[1], {"program_id": 71, "day_order": 1})
+            inserted = calls[5].args[1]
+            self.assertEqual((inserted["exercise_order"], inserted["target_weight"]), (2, Decimal("20.5")))
+
+    def test_add_exercise_errors(self):
+        with client_with_database(user_result(), scalar(None)) as (client, _, conn):
+            self.assertEqual(client.post("/programs/999/exercises", json=ADD).status_code, 404)
+        unavailable = [user_result(), scalar(71), rows_result([]), rows_result([{"equipment_id": 17}])]
+        with client_with_database(*unavailable) as (client, engine, conn):
+            self.assertEqual(client.post("/programs/71/exercises", json=ADD).status_code, 422)
+            self.assertFalse(any("INSERT" in str(c.args[0]) for c in conn.execute.call_args_list))
+            self.assertIsNotNone(engine.begin.return_value.__exit__.call_args.args[0])  # rolled back
+        with client_with_database() as (client, engine, _):
+            for body in ({**ADD, "exercise_order": 1}, {**ADD, "rep_min": 13}, {**ADD, "target_weight": "20"},
+                         {**ADD, "day_order": 0}, {"exercise_id": 101}):
+                self.assertEqual(client.post("/programs/71/exercises", json=body).status_code, 422)
+            engine.begin.assert_not_called()
+
+    def test_remove_exercise(self):
+        results = [user_result(), scalar(71), scalars([81, 82]), MagicMock(), rows_result([JOINED])]
+        with client_with_database(*results) as (client, _, conn):
+            response = client.delete("/programs/71/exercises/82")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual([i["program_exercise_id"] for i in response.json()["exercises"]], [81])
+            query, parameters = conn.execute.call_args_list[3].args
+            self.assertIn("DELETE FROM program_exercises", str(query))
+            self.assertEqual(parameters, {"item": 82, "program_id": 71})
+
+    def test_remove_exercise_errors(self):
+        with client_with_database(user_result(), scalar(71), scalars([81, 82])) as (client, _, conn):
+            response = client.delete("/programs/71/exercises/999")  # not in this program
+            self.assertEqual(response.json(), {"detail": "Program exercise not found."})
+        with client_with_database(user_result(), scalar(71), scalars([81])) as (client, _, conn):
+            response = client.delete("/programs/71/exercises/81")
+            self.assertEqual(response.status_code, 409)
+            self.assertFalse(any("DELETE" in str(c.args[0]) for c in conn.execute.call_args_list))
+        with client_with_database(user_result(), scalar(None)) as (client, _, __):
+            self.assertEqual(client.delete("/programs/999/exercises/81").status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main()
