@@ -5,6 +5,7 @@ import { patchProfile } from "../../api/profile";
 import { getEligibleExercises, patchUserEquipment } from "../../api/equipment";
 import { addWeight } from "../../api/body";
 import { createProgram, previewProgram } from "../../api/programs";
+import { clearPreference, setPreference } from "../../api/preferences";
 import { DAY_TYPES, dayTypeLabel } from "../../lib/dayTypes";
 import { formatKg } from "../../lib/workoutLog";
 import { LEVEL_LABELS, focusLabel } from "../../lib/labels";
@@ -36,6 +37,18 @@ async function saveAnswers(answers, boot) {
 
   // น้ำหนักเป็นประวัติ (แถวใหม่ทุกครั้ง) → บันทึกเฉพาะเมื่อเปลี่ยน
   if (boot.latestWeight !== answers.weight) await addWeight(answers.weight);
+}
+
+// ท่าที่ชอบ/ไม่เอาจากขั้นสุดท้าย → ส่งเฉพาะที่เปลี่ยนจากตอนเปิดหน้า ก่อนสร้างร่าง (generator อ่านจาก DB)
+async function savePrefs(answers, boot) {
+  const now = answers.prefs ?? {};
+  const before = boot.prefs ?? {};
+  const ids = new Set([...Object.keys(now), ...Object.keys(before)]);
+  for (const id of ids) {
+    if (now[id] === before[id]) continue;
+    if (now[id]) await setPreference(id, now[id]);
+    else await clearPreference(id);
+  }
 }
 
 function previewOptions(answers, lifts, days) {
@@ -118,6 +131,7 @@ export default function PlanBuilder({ mode, answers, lifts, boot, onBack, onDone
     setError("");
     try {
       if (mode === "full") await saveAnswers(answers, boot);
+      await savePrefs(answers, boot);
       setDraft(await previewProgram(previewOptions(answers, lifts)));
       getEligibleExercises().then(setEligible, () => setEligible(null));
       setStatus("ready");

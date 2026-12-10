@@ -1,5 +1,33 @@
 # Changelog
 
+## 2026-12-10 — Setup asks for favorite / excluded exercises; preferences page redesign
+
+Setup (both `/setup` and `/programs/new`) has a last question before the
+draft is generated: "มีท่าที่ชอบ หรือไม่สะดวกเล่นเป็นพิเศษไหม?". It first
+offers "ไม่มี สร้างตารางเลย" or "มี เลือกท่าเอง" so the long list only opens
+on request; it opens directly if the user already has preferences. The list
+shows exercises for the equipment chosen in setup (stretches hidden). Choices
+are kept with the other answers and sent by `PlanBuilder` (only the changes,
+`PUT`/`DELETE /preferences`) right before `POST /programs/generate/preview`, so
+the first draft already uses them.
+
+New shared `components/preferences/ExercisePicker.jsx`, used by setup and by
+`/settings/exercises`. Design follows the UI UX Pro Max guidelines:
+- sticky search (with clear button) and a segmented filter ทั้งหมด / ชอบ /
+  ไม่เอา with counts;
+- groups by muscle with counts;
+- each row has two 44 px pill buttons with icon and text plus `aria-pressed`,
+  so the state is never shown by color alone;
+- a colored left edge and a small status line mark favorite or excluded rows;
+- empty search states say what to try next;
+- counts are announced with `aria-live`;
+- a per-button spinner shows while saving.
+
+The settings page explains both options in two cards.
+
+Checks: lint 0 warnings; build passes. Not clicked through in a browser by
+Claude (no login available to the script here); needs a phone test.
+
 ## 2026-12-10 — Page: favorite / excluded exercises (branch `feat/exercise-preferences`)
 
 New page `/settings/exercises` (`pages/ExercisePreferences.jsx`), opened from a

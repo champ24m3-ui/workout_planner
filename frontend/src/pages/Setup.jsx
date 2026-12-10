@@ -2,15 +2,17 @@
 // /setup = ครบทุกขั้น (หลังสมัคร / ตั้งค่าใหม่) · /programs/new = เฉพาะขั้นของโปรแกรม
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Ban, Heart } from "lucide-react";
 import { getProfile } from "../api/profile";
 import { getEquipment, getExercises, getUserEquipment } from "../api/equipment";
 import { listWeights } from "../api/body";
+import { getPreferences } from "../api/preferences";
 import { toNumber } from "../lib/format";
 import { BIRTH_YEAR_RANGE, FOCUS, GOALS, LEVELS, LOCATION_PRESET, LOCATIONS, MINUTES, STYLES } from "../lib/setupOptions";
 import { BTN_GHOST, BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING, INPUT } from "../lib/ui";
 import { ChipGroup, ChoiceList, NumberGrid, Ruler, YearPicker } from "../components/setup/Controls";
 import PlanBuilder from "../components/setup/PlanBuilder";
+import ExercisePicker from "../components/preferences/ExercisePicker";
 import { ErrorBox, Spinner } from "../components/Feedback";
 
 const STORE = "wrkt.setup";
@@ -42,6 +44,7 @@ const EMPTY = {
   split: "auto",
   stretch: false,
   records: {}, // { squat: {kg, reps} | null, bench: ... }
+  prefs: {}, // { [exercise_id]: "favorite" | "excluded" } บันทึกจริงตอนสร้างตาราง (PlanBuilder)
 };
 
 function QuestionHeader({ title, sub }) {
@@ -50,6 +53,52 @@ function QuestionHeader({ title, sub }) {
       <h1 className="text-3xl font-bold leading-tight [text-wrap:balance]">{title}</h1>
       {sub && <p className="mt-2 text-muted">{sub}</p>}
     </div>
+  );
+}
+
+// ขั้นสุดท้ายก่อนสร้างตาราง: ถามก่อนว่ามีไหม (ไม่โชว์รายการยาวทันที) → มี = เลือกท่า
+function PrefsStep({ exercises, prefs, onChange, onDone }) {
+  const chosen = Object.keys(prefs).length;
+  const [open, setOpen] = useState(chosen > 0);
+
+  function toggle(exercise, type) {
+    const id = exercise.exercise_id;
+    const copy = { ...prefs };
+    if (copy[id] === type) delete copy[id];
+    else copy[id] = type;
+    onChange(copy);
+  }
+
+  if (!open) {
+    return (
+      <div className="space-y-3">
+        <button type="button" onClick={() => setOpen(true)} className={`flex min-h-16 w-full items-center gap-3 rounded-sm border border-line-strong bg-surface px-5 py-3 text-left font-semibold text-fg transition-colors duration-150 hover:bg-surface-2 ${FOCUS_RING}`}>
+          <span className="flex shrink-0 items-center gap-1 text-brand">
+            <Heart className="h-5 w-5" fill="currentColor" aria-hidden="true" />
+            <Ban className="h-5 w-5 text-danger" aria-hidden="true" />
+          </span>
+          <span>
+            <span className="block">มี เลือกท่าเอง</span>
+            <span className="block text-sm font-normal text-muted">ท่าที่ชอบ หรือท่าที่เจ็บ/ทำไม่ได้</span>
+          </span>
+        </button>
+        <button type="button" onClick={onDone} className={`${BTN_PRIMARY} min-h-14 w-full text-lg`}>
+          ไม่มี สร้างตารางเลย
+        </button>
+        <p className="pt-2 text-center text-sm text-subtle">ตั้งเพิ่มทีหลังได้ใน ตั้งค่า → ท่าที่ชอบ / ไม่เอา</p>
+      </div>
+    );
+  }
+  return (
+    <>
+      {/* top-[72px] = ใต้แถบความคืบหน้าของหน้านี้ */}
+      <ExercisePicker exercises={exercises} prefs={prefs} onToggle={toggle} stickyTop="top-[72px]" />
+      <div className="sticky bottom-0 -mx-6 mt-6 bg-ink/95 px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
+        <button type="button" onClick={onDone} className={`${BTN_PRIMARY} min-h-14 w-full text-lg`}>
+          {chosen ? `สร้างตาราง (เลือกไว้ ${chosen} ท่า)` : "ไม่เลือก สร้างตารางเลย"}
+        </button>
+      </div>
+    </>
   );
 }
 
@@ -118,12 +167,13 @@ export default function Setup({ mode = "full" }) {
     let cancelled = false;
     async function load() {
       try {
-        const [equipmentList, exercises, profile, userEquipment, weights] = await Promise.all([
+        const [equipmentList, exercises, profile, userEquipment, weights, savedPrefs] = await Promise.all([
           getEquipment(),
           getExercises(),
           getProfile().catch((err) => (err.status === 404 ? null : Promise.reject(err))),
           getUserEquipment(),
           listWeights().catch(() => []),
+          getPreferences().catch(() => []),
         ]);
         if (cancelled) return;
         const owned = userEquipment.map((e) => e.equipment_id);
@@ -142,16 +192,18 @@ export default function Setup({ mode = "full" }) {
             }
           : {};
         const latest = toNumber(weights[0]?.weight_kg);
+        const prefs = Object.fromEntries(savedPrefs.map((p) => [p.exercise_id, p.preference_type]));
         setAnswers({
           ...EMPTY,
           ...fromProfile,
           equipment: owned,
           weight: latest ?? EMPTY.weight,
           stretch: owned.includes(YOGA_MAT),
+          prefs,
           ...(saved?.mode === mode ? saved.answers : {}),
         });
         if (saved?.mode === mode) setIndex(saved.index ?? 0);
-        setBoot({ equipmentList, exercises, profile, owned, latestWeight: latest });
+        setBoot({ equipmentList, exercises, profile, owned, latestWeight: latest, prefs });
       } catch (err) {
         if (!cancelled) setBoot({ error: err.message });
       }
@@ -168,9 +220,9 @@ export default function Setup({ mode = "full" }) {
   const steps = useMemo(() => {
     const all = [
       "name", "gender", "birth", "height", "weight", "level", "location", "equipment", "goal",
-      "focus", "days", "minutes", "style", "stretch", "squat", "bench",
+      "focus", "days", "minutes", "style", "stretch", "squat", "bench", "prefs",
     ];
-    const program = ["focus", "style", "stretch", "squat", "bench"];
+    const program = ["focus", "style", "stretch", "squat", "bench", "prefs"];
     return (mode === "program" ? program : all).filter((s) => {
       if (s === "stretch") return answers.equipment.includes(YOGA_MAT);
       if (s === "squat") return Boolean(lifts.squat);
@@ -407,6 +459,19 @@ export default function Setup({ mode = "full" }) {
       );
       break;
     }
+    case "prefs":
+      body = (
+        <>
+          <QuestionHeader title="มีท่าที่ชอบ หรือไม่สะดวกเล่นเป็นพิเศษไหม?" sub="ท่าที่ชอบ ระบบจะเลือกก่อน · ท่าที่ไม่เอา ระบบจะไม่ใส่ในตาราง" />
+          <PrefsStep
+            exercises={boot.exercises.filter((e) => !e.is_stretch && answers.equipment.includes(e.equipment_id))}
+            prefs={answers.prefs ?? {}}
+            onChange={(prefs) => set({ prefs })}
+            onDone={next}
+          />
+        </>
+      );
+      break;
     default:
       body = null;
   }
