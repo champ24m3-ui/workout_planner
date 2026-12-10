@@ -1,14 +1,16 @@
 // หน้าระหว่างฝึก /logger?programId=&day=&sessionId= (เต็มจอ ไม่มีเมนูล่าง)
 // เปิดจากปุ่ม START → สร้าง session ทันที (นาฬิกาเริ่มเดิน) แล้วใส่ sessionId ใน URL กัน refresh สร้างซ้ำ
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronDown, LoaderCircle, Plus, Timer, Trash2, X } from "lucide-react";
 import { getProgram } from "../api/programs";
 import { getEligibleExercises, getExercises } from "../api/equipment";
-import { createSession, deleteSession, getSession, listSessions, patchSession } from "../api/sessions";
+import { createSession, deleteSet, deleteSession, getSession, listSessions, patchSession } from "../api/sessions";
+import { clearActiveWorkout, getActiveWorkout, saveActiveWorkout, updateActiveWorkout, workoutUrl } from "../lib/activeWorkout";
+import { Elapsed } from "../components/ActiveWorkoutBar";
 import { programDayLabels } from "../lib/dayTypes";
 import { localDate, localDateTime } from "../lib/format";
-import { durationMinutes, parseLocalDateTime, sessionVolume } from "../lib/workoutLog";
+import { durationMinutes, sessionVolume } from "../lib/workoutLog";
 import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "../lib/ui";
 import ExerciseCard from "../components/logger/ExerciseCard";
 import AddExerciseSheet from "../components/logger/AddExerciseSheet";
@@ -41,25 +43,6 @@ async function loadPrevious(currentId) {
     }
   }
   return map;
-}
-
-function Elapsed({ start }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const begin = parseLocalDateTime(start);
-  if (!begin) return null;
-  const sec = Math.max(0, Math.floor((now - begin.getTime()) / 1000));
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = sec % 60;
-  return (
-    <span className="tabular-nums" aria-label="เวลาที่ฝึก">
-      {h > 0 ? `${h}:${String(m).padStart(2, "0")}` : m}:{String(s).padStart(2, "0")}
-    </span>
-  );
 }
 
 function RestBar({ rest, onClose, onAdd }) {
@@ -112,9 +95,19 @@ function Confirm({ dialogRef, title, body, confirmLabel, cancelLabel = "ยก�
   );
 }
 
+// กด START ตอนยังมี workout ที่ไม่จบ → พากลับไป workout เดิม (ไม่สร้าง session ซ้ำ)
 export default function Logger() {
+  const [params] = useSearchParams();
+  const active = getActiveWorkout();
+  if (!params.get("sessionId") && active) return <Navigate to={workoutUrl(active)} replace state={{ resumed: true }} />;
+  // key: เปิดโปรแกรม/วันอื่น = เริ่ม state ใหม่ทั้งหมด
+  return <LoggerPage key={`${params.get("programId")}-${params.get("day")}`} />;
+}
+
+function LoggerPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const programId = params.get("programId");
   const dayParam = params.get("day");
   const sessionId = params.get("sessionId");
@@ -123,13 +116,18 @@ export default function Logger() {
   const [session, setSession] = useState(null);
   const [sessionError, setSessionError] = useState("");
   const [previous, setPrevious] = useState({});
-  const [added, setAdded] = useState([]); // ท่าที่เพิ่มเองแต่ยังไม่มี set
+  // ค่าที่จำไว้ตอนย่อ (เฉพาะ session เดียวกัน)
+  const remembered = getActiveWorkout()?.sessionId === Number(sessionId) ? getActiveWorkout() : null;
+  const [added, setAdded] = useState(remembered?.added ?? []); // ท่าที่เพิ่มเองแต่ยังไม่มี set
+  const [skipped, setSkipped] = useState(remembered?.skipped ?? []); // program_exercise_id ที่ข้ามในวันนี้
+  const [removing, setRemoving] = useState(null); // { name, sets, item, exerciseId } รอยืนยันลบท่า
   const [sheetOpen, setSheetOpen] = useState(false);
   const [rest, setRest] = useState(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const discardRef = useRef(null);
   const emptyRef = useRef(null);
+  const removeRef = useRef(null);
   // ค่าตอนเปิดหน้า (effect เริ่ม/โหลด session ทำครั้งเดียวต่อโปรแกรม)
   const opened = useRef({ sessionId, params, setParams });
 
@@ -161,7 +159,12 @@ export default function Logger() {
         }
         loadPrevious(detail.session_id).then((map) => !cancelled && setPrevious(map)).catch(() => {});
       })
-      .catch((err) => !cancelled && setSessionError(err.status === 404 || err.status === 422 ? "ไม่พบ session นี้ — อาจถูกลบไปแล้ว" : `เริ่มฝึกไม่สำเร็จ: ${err.message}`));
+      .catch((err) => {
+        if (cancelled) return;
+        const gone = err.status === 404 || err.status === 422;
+        if (gone && openedId) clearActiveWorkout(Number(openedId));
+        setSessionError(gone ? "ไม่พบ session นี้ — อาจถูกลบไปแล้ว" : `เริ่มฝึกไม่สำเร็จ: ${err.message}`);
+      });
     return () => {
       cancelled = true;
     };
@@ -173,12 +176,30 @@ export default function Logger() {
     const { program, exercises } = base;
     const dayOrders = [...new Set(program.exercises.map((e) => e.day_order))].sort((a, b) => a - b);
     const day = dayParam ? Number(dayParam) : dayOrders[0];
-    const items = program.exercises.filter((e) => e.day_order === day).sort((a, b) => a.exercise_order - b.exercise_order);
+    const items = program.exercises
+      .filter((e) => e.day_order === day && !skipped.includes(e.program_exercise_id))
+      .sort((a, b) => a.exercise_order - b.exercise_order);
     const labels = programDayLabels(program.program_type, dayOrders.length);
     const exerciseMap = new Map(exercises.map((e) => [e.exercise_id, e]));
     const adhocIds = [...new Set([...session.sets.filter((s) => s.program_exercise_id === null).map((s) => s.exercise_id), ...added])];
     return { day, items, dayLabel: labels?.[dayOrders.indexOf(day)] ?? null, exerciseMap, adhocIds };
-  }, [base, session, dayParam, added]);
+  }, [base, session, dayParam, added, skipped]);
+
+  // ยังไม่จบ (end_time = null) → จำไว้ให้แถบลอยทุกหน้า กดกลับมา log ต่อได้
+  const title = view ? `DAY ${String(view.day).padStart(2, "0")}${view.dayLabel ? ` · ${view.dayLabel}` : ""}` : null;
+  useEffect(() => {
+    if (!session || !title || session.end_time) return;
+    saveActiveWorkout({
+      sessionId: session.session_id,
+      programId: Number(programId),
+      day: view.day,
+      title,
+      startTime: session.start_time,
+      skipped,
+      added,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- บันทึกเมื่อ session/ชื่อ/ท่าที่ข้าม/เพิ่ม เปลี่ยน
+  }, [session?.session_id, session?.end_time, title, skipped, added]);
 
   async function reload() {
     setSession(await getSession(session.session_id));
@@ -190,6 +211,7 @@ export default function Logger() {
     setActionError("");
     try {
       await patchSession(session.session_id, { end_time: localDateTime() });
+      clearActiveWorkout(session.session_id);
       navigate(`/history/${session.session_id}`, { replace: true });
     } catch (err) {
       setActionError(err.message);
@@ -201,12 +223,42 @@ export default function Logger() {
     setBusy(true);
     try {
       await deleteSession(session.session_id); // ลบถาวรหลังยืนยัน
+      clearActiveWorkout(session.session_id);
       navigate(`/programs/${programId}`, { replace: true });
     } catch (err) {
       setActionError(err.message);
       setBusy(false);
       discardRef.current?.close();
       emptyRef.current?.close();
+    }
+  }
+
+  // ไม่มี set = เอาออกทันที · มี set = ถามก่อน แล้วลบ set ของท่านั้น
+  function askRemove(card) {
+    if (card.sets.length === 0) return dropCard(card);
+    setRemoving(card);
+    removeRef.current?.showModal();
+  }
+
+  function dropCard({ item, exerciseId }) {
+    if (item) setSkipped((prev) => [...prev, item.program_exercise_id]);
+    else setAdded((prev) => prev.filter((id) => id !== exerciseId));
+  }
+
+  async function confirmRemove() {
+    setBusy(true);
+    setActionError("");
+    try {
+      for (const s of removing.sets) await deleteSet(session.session_id, s.set_log_id); // 204
+      dropCard(removing);
+      await reload();
+      removeRef.current?.close();
+    } catch (err) {
+      setActionError(`ลบท่าไม่สำเร็จ: ${err.message}`);
+      removeRef.current?.close();
+      await reload().catch(() => {});
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -254,7 +306,7 @@ export default function Logger() {
     <main className="mx-auto flex min-h-screen max-w-md flex-col px-3 pb-6">
       <header className="sticky top-0 z-10 -mx-3 border-b border-line bg-ink/95 px-3 pt-2 pb-2 backdrop-blur">
         <div className="flex items-center gap-2">
-          <Link to={`/programs/${programId}`} aria-label="ย่อหน้าฝึก (session ยังอยู่)" className={`inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface ${FOCUS_RING}`}>
+          <Link to="/" aria-label="ย่อหน้าฝึก กลับหน้าหลัก (workout ยังไม่จบ กดแถบด้านล่างเพื่อกลับมา)" className={`inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface ${FOCUS_RING}`}>
             <ChevronDown className="h-5 w-5" aria-hidden="true" />
           </Link>
           <div className="min-w-0 flex-1 leading-tight">
@@ -276,6 +328,11 @@ export default function Logger() {
         </p>
       </header>
 
+      {location.state?.resumed && (
+        <p role="status" className="mt-3 rounded-sm bg-surface px-3 py-2 text-sm text-muted">
+          ยังมี workout นี้ที่ยังไม่จบ — กด <b className="text-fg">เสร็จ</b> หรือ <b className="text-fg">ทิ้ง</b> ก่อนเริ่มวันอื่น
+        </p>
+      )}
       <ErrorBox>{actionError}</ErrorBox>
 
       <ol className="mt-3 space-y-3">
@@ -288,6 +345,7 @@ export default function Logger() {
             sets={sets.filter((s) => s.program_exercise_id === item.program_exercise_id)}
             previousSets={previous[item.exercise_id] ?? []}
             {...shared}
+            onRemove={askRemove}
           />
         ))}
         {adhocIds.map((id) => (
@@ -299,10 +357,16 @@ export default function Logger() {
             sets={sets.filter((s) => s.program_exercise_id === null && s.exercise_id === id)}
             previousSets={previous[id] ?? []}
             {...shared}
+            onRemove={askRemove}
           />
         ))}
       </ol>
 
+      {skipped.length > 0 && (
+        <button type="button" onClick={() => setSkipped([])} className={`mt-3 min-h-11 w-full rounded-sm text-sm text-muted hover:text-fg ${FOCUS_RING}`}>
+          ข้ามไป {skipped.length} ท่า · แสดงอีกครั้ง
+        </button>
+      )}
       <button type="button" onClick={() => setSheetOpen(true)} className={`${BTN_SECONDARY} mt-4 min-h-14 w-full`}>
         <Plus className="h-5 w-5" aria-hidden="true" />
         เพิ่มท่า
@@ -330,6 +394,15 @@ export default function Logger() {
         onAdd={(ids) => setAdded((prev) => [...prev, ...ids])}
       />
       <Confirm dialogRef={discardRef} title="ทิ้งการฝึกนี้?" body={`ลบ ${sets.length} set ถาวร กู้คืนไม่ได้`} confirmLabel="ทิ้ง" danger busy={busy} onConfirm={discard} />
+      <Confirm
+        dialogRef={removeRef}
+        title={`เอา ${removing?.name ?? "ท่านี้"} ออก?`}
+        body={`ลบ ${removing?.sets.length ?? 0} set ของท่านี้ในการฝึกครั้งนี้ (โปรแกรมไม่เปลี่ยน)`}
+        confirmLabel="เอาออก"
+        danger
+        busy={busy}
+        onConfirm={confirmRemove}
+      />
       <Confirm dialogRef={emptyRef} title="ยังไม่ได้บันทึก set" body="ทิ้งการฝึกนี้ หรือฝึกต่อ?" confirmLabel="ทิ้ง" cancelLabel="ฝึกต่อ" danger busy={busy} onConfirm={discard} />
     </main>
   );

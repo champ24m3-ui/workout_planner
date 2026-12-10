@@ -128,7 +128,8 @@ function SetRow({ n, saved, previous, target, onSave, onDelete }) {
 }
 
 // item = ท่าตามโปรแกรม (program_exercise) หรือ null ถ้าเป็นท่าที่เพิ่มเอง
-export default function ExerciseCard({ exercise, exerciseId, item, sets, previousSets, sessionId, onSession, onReload, onRest }) {
+// onRemove: เอาท่านี้ออกจากการฝึกครั้งนี้ (Logger ถามยืนยันถ้ามี set แล้ว)
+export default function ExerciseCard({ exercise, exerciseId, item, sets, previousSets, sessionId, onSession, onReload, onRest, onRemove }) {
   const [extraRows, setExtraRows] = useState(0);
   const target = {
     sets: item?.target_sets ?? 3,
@@ -184,9 +185,21 @@ export default function ExerciseCard({ exercise, exerciseId, item, sets, previou
             {[muscleLabel(exercise?.muscle_group), item ? `เป้า ${target.sets}×${target.reps}` : "เพิ่มเอง"].filter(Boolean).join(" · ")}
           </p>
         </div>
-        <p className={`shrink-0 font-display text-2xl leading-none ${done >= target.sets ? "text-done" : "text-subtle"}`} aria-label={`ทำแล้ว ${done} จาก ${target.sets} set`}>
-          {done}/{target.sets}
-        </p>
+        <div className="flex shrink-0 items-start gap-1">
+          <p className={`pt-2 font-display text-2xl leading-none ${done >= target.sets ? "text-done" : "text-subtle"}`} aria-label={`ทำแล้ว ${done} จาก ${target.sets} set`}>
+            {done}/{target.sets}
+          </p>
+          {onRemove && (
+            <button
+              type="button"
+              onClick={() => onRemove({ item, exerciseId, sets, name: exercise?.exercise_name ?? `ท่า #${exerciseId}` })}
+              aria-label={`เอา ${exercise?.exercise_name ?? "ท่านี้"} ออกจากการฝึกครั้งนี้`}
+              className={`inline-flex h-11 w-11 items-center justify-center rounded-sm text-subtle hover:bg-surface-2 hover:text-danger ${FOCUS_RING}`}
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className={`${GRID} px-0 text-[11px] tracking-wider text-subtle`} aria-hidden="true">

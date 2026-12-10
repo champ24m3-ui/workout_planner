@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-10 — Minimise a running workout; remove exercises while logging
+
+Frontend only; no API or schema change. New `lib/activeWorkout.js` remembers
+the open workout per account in localStorage (session id, program/day,
+title, start time, skipped/added exercises). New `components/ActiveWorkoutBar.jsx`:
+floating bar above the bottom menu on every page with the elapsed time; tap to
+return to the logger, ✕ to finish (PATCH end_time; no sets → delete) or
+discard. Logger: the ⌄ button now goes home and leaves the workout open
+(`end_time` stays null); pressing START while a workout is open returns to it
+instead of creating a second session; each exercise card has ✕ to drop it from
+this workout only (asks first and deletes its sets if any; the saved program
+is unchanged; "แสดงอีกครั้ง" restores skipped ones). `Elapsed` moved into
+ActiveWorkoutBar for reuse. **Not run yet**: this machine has no Node.js, so
+no build/lint/browser check was done.
+
 ## 2026-12-10 — Frontend uses the real login (persons 2+3)
 
 Follows FRONTEND_SHARED.md §5.0. `api/client.js` sends `Authorization: Bearer

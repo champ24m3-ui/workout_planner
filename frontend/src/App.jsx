@@ -10,6 +10,8 @@ import Logger from "./pages/Logger.jsx";
 import History from "./pages/History.jsx";
 import SessionDetail from "./pages/SessionDetail.jsx";
 import { getSession } from "./lib/auth";
+import ActiveWorkoutBar from "./components/ActiveWorkoutBar.jsx";
+import { useActiveWorkout } from "./lib/activeWorkout";
 
 // ลำดับเดียวกับแบบตัวอย่าง: หน้าหลัก · โปรแกรม · ประวัติ · ตั้งค่า
 const NAV_ITEMS = [
@@ -91,13 +93,15 @@ function RequireAuth() {
 
 // หน้าปกติ: แถบบน + เมนูล่าง
 function Shell() {
+  const activeWorkout = useActiveWorkout();
   return (
     <div className="min-h-screen bg-ink text-fg">
       <TopBar />
-      {/* pb-28 = เว้นที่ให้เมนูด้านล่าง ไม่ให้บังเนื้อหาท้ายหน้า */}
-      <main className="mx-auto max-w-3xl px-4 pt-6 pb-28">
+      {/* pb-28 = เว้นที่ให้เมนูด้านล่าง ไม่ให้บังเนื้อหาท้ายหน้า (+ แถบ workout ถ้ากำลังฝึก) */}
+      <main className={`mx-auto max-w-3xl px-4 pt-6 ${activeWorkout ? "pb-48" : "pb-28"}`}>
         <Outlet />
       </main>
+      <ActiveWorkoutBar />
       <BottomNav />
     </div>
   );
