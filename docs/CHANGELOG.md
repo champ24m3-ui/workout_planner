@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-10 — Logger: RPE picker sheet
+
+The RPE text box in a set row is now a button that opens
+`components/logger/RpeSheet.jsx`, a bottom sheet with 6–10 in 0.5 steps. The
+chosen value is shown large with a Thai label and how many reps were left
+(for example 8.5: "เหลืออีก 1 ครั้ง อาจได้ 2"). "ล้าง" clears the RPE and
+"เสร็จ" applies it. The value still goes through `parseSetForm` and the same
+API, and the DB check (1–10) is unchanged. An older value under 6 still shows,
+just without a description. The sheet sits outside the swipe area, so touching
+it cannot drag the row. kg (`inputMode="decimal"`) and reps
+(`inputMode="numeric"`) still open the phone's number pad. Not built or run
+here (no Node.js on this machine).
+
 ## 2026-12-10 — Logger: swipe a set left to delete it
 
 In `ExerciseCard.jsx`, swiping a set row left past half way leaves it open with
