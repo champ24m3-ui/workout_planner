@@ -6,6 +6,8 @@ const BTN = `inline-flex min-h-12 items-center justify-center gap-2 rounded-sm p
 
 export const BTN_PRIMARY = `${BTN} bg-brand text-on-brand hover:bg-brand-hover`;
 export const BTN_SECONDARY = `${BTN} border border-line-strong bg-surface text-fg hover:bg-surface-2`;
+// ปุ่มยืนยันสิ่งที่ลบ/ทิ้ง (ไม่ต่อท้าย BTN_SECONDARY เพราะ text-fg จะชนะ text-danger)
+export const BTN_DANGER = `${BTN} border border-danger bg-surface text-danger hover:bg-danger-bg`;
 export const BTN_GHOST = `${BTN} text-muted hover:bg-surface hover:text-fg`;
 export const BTN_ICON = `inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-fg disabled:opacity-50 ${FOCUS_RING}`;
 

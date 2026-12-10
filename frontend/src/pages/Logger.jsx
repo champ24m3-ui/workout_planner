@@ -11,7 +11,7 @@ import { Elapsed } from "../components/ActiveWorkoutBar";
 import { programDayLabels } from "../lib/dayTypes";
 import { localDate, localDateTime } from "../lib/format";
 import { durationMinutes, sessionVolume } from "../lib/workoutLog";
-import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "../lib/ui";
+import { BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "../lib/ui";
 import ExerciseCard from "../components/logger/ExerciseCard";
 import AddExerciseSheet from "../components/logger/AddExerciseSheet";
 import { ErrorBox, Spinner } from "../components/Feedback";
@@ -85,7 +85,7 @@ function Confirm({ dialogRef, title, body, confirmLabel, cancelLabel = "ยก�
           type="button"
           onClick={onConfirm}
           disabled={busy}
-          className={danger ? `${BTN_SECONDARY} border-danger text-danger hover:bg-danger-bg` : BTN_PRIMARY}
+          className={danger ? BTN_DANGER : BTN_PRIMARY}
         >
           {busy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />}
           {confirmLabel}

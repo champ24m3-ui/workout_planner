@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-10 — Cleanup, red danger buttons, demo script for new features
+
+Removed `pages/NewProgram.jsx` and `pages/Onboarding.jsx`: nothing imported
+them, and a scan found no other unused file. The danger buttons ("ทิ้ง
+workout", the logger and confirm dialogs) showed white text because
+`text-fg` in `BTN_SECONDARY` beat `text-danger`. New `BTN_DANGER` in
+`lib/ui.js` is used instead. `docs/demo/DEMO_SCRIPT.md` was rewritten for real
+login: `ajgas` as the new user going into setup, then scenes for draft editing,
+minimising to the floating bar, removing and adding program exercises,
+switching to `ping` (separate data), and deleting a program while its history
+stays, with the FK rules read from `database/Project_add_Equipment.sql`
+(program_exercises CASCADE, workout_sessions.program_id SET NULL,
+set_logs.program_exercise_id SET NULL, set_logs.session_id CASCADE). It notes
+that DEMO_DATA.md still belongs to the old `user_id 1`. New backup
+screenshots `11`–`15` in `docs/demo/screenshots/`. Lint 0 warnings, build
+passes, and the bar (7/7) and program edit (7/7) browser tests passed again
+after the button change.
+
 ## 2026-12-10 — Edit and delete saved programs (ProgramView)
 
 Frontend for 8ab169d (FRONTEND_SHARED §5 and §7, option 2). `api/programs.js`

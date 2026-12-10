@@ -6,7 +6,7 @@ import { deleteSession, getSession as getWorkoutSession, patchSession } from "..
 import { clearActiveWorkout, useActiveWorkout, workoutUrl } from "../lib/activeWorkout";
 import { localDateTime } from "../lib/format";
 import { parseLocalDateTime } from "../lib/workoutLog";
-import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "../lib/ui";
+import { BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING } from "../lib/ui";
 
 // เวลาที่ฝึกไปแล้ว นับจาก start_time (เดินทุกวินาที) — ใช้ทั้งแถบนี้และหน้า Logger
 export function Elapsed({ start }) {
@@ -115,7 +115,7 @@ export default function ActiveWorkoutBar() {
             {busy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />}
             จบการฝึก
           </button>
-          <button type="button" onClick={() => end("discard")} disabled={busy} className={`${BTN_SECONDARY} border-danger text-danger hover:bg-danger-bg`}>
+          <button type="button" onClick={() => end("discard")} disabled={busy} className={BTN_DANGER}>
             ทิ้ง workout
           </button>
           <button type="button" autoFocus onClick={() => dialogRef.current?.close()} disabled={busy} className={BTN_SECONDARY}>

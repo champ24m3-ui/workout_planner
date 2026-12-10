@@ -1,6 +1,6 @@
 // กล่องยืนยันก่อนทำสิ่งที่ย้อนกลับไม่ได้ (เปิดด้วย dialogRef.current.showModal())
 import { LoaderCircle } from "lucide-react";
-import { BTN_PRIMARY, BTN_SECONDARY } from "../lib/ui";
+import { BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY } from "../lib/ui";
 
 export default function ConfirmDialog({ dialogRef, title, body, confirmLabel, cancelLabel = "ยกเลิก", danger = false, busy = false, onConfirm }) {
   return (
@@ -15,7 +15,7 @@ export default function ConfirmDialog({ dialogRef, title, body, confirmLabel, ca
           type="button"
           onClick={onConfirm}
           disabled={busy}
-          className={danger ? `${BTN_SECONDARY} border-danger text-danger hover:bg-danger-bg` : BTN_PRIMARY}
+          className={danger ? BTN_DANGER : BTN_PRIMARY}
         >
           {busy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />}
           {confirmLabel}
