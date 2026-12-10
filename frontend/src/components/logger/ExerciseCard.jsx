@@ -8,6 +8,7 @@ import { formatRest, toNumber } from "../../lib/format";
 import { muscleLabel } from "../../lib/labels";
 import { createPayload, nextSetNumber, parseSetForm, patchPayload } from "../../lib/workoutLog";
 import { FOCUS_RING } from "../../lib/ui";
+import RpeSheet from "./RpeSheet";
 
 const GRID = "grid grid-cols-[2rem_minmax(0,1fr)_3.75rem_3.25rem_3rem_2.75rem] items-center gap-1.5";
 const CELL_INPUT = `h-11 w-full min-w-0 rounded-sm bg-ink text-center text-base text-fg placeholder:text-subtle ${FOCUS_RING}`;
@@ -27,6 +28,7 @@ function SetRow({ n, saved, previous, target, onSave, onDelete }) {
   const [error, setError] = useState("");
   const [dx, setDx] = useState(0); // 0 = ปิด, -SWIPE = เปิดปุ่มลบ
   const [dragging, setDragging] = useState(false);
+  const [rpeOpen, setRpeOpen] = useState(false);
   const drag = useRef(null);
   const swallowClick = useRef(false);
   const open = !saved || editing;
@@ -159,7 +161,9 @@ function SetRow({ n, saved, previous, target, onSave, onDelete }) {
           <>
             <input aria-label={`set ${n} น้ำหนัก kg`} inputMode="decimal" value={form.kg} placeholder={weightHint} onChange={(e) => setForm({ ...form, kg: e.target.value })} className={CELL_INPUT} />
             <input aria-label={`set ${n} จำนวนครั้ง`} inputMode="numeric" value={form.reps} placeholder={repsHint} onChange={(e) => setForm({ ...form, reps: e.target.value })} className={CELL_INPUT} />
-            <input aria-label={`set ${n} RPE`} inputMode="decimal" value={form.rpe} placeholder="-" onChange={(e) => setForm({ ...form, rpe: e.target.value })} className={`${CELL_INPUT} text-sm`} />
+            <button type="button" onClick={() => setRpeOpen(true)} aria-label={`set ${n} RPE ${form.rpe || "ยังไม่ใส่"} แตะเพื่อเลือก`} className={`h-11 w-full min-w-0 rounded-sm bg-ink text-center ${FOCUS_RING} ${form.rpe ? "text-base text-fg" : "text-xs text-subtle"}`}>
+              {form.rpe || "RPE"}
+            </button>
           </>
         ) : (
           <button type="button" onClick={startEdit} aria-label={`แก้ set ${n}`} className={`col-span-3 grid h-11 grid-cols-[3.75rem_3.25rem_3rem] gap-1.5 text-center ${FOCUS_RING}`}>
@@ -193,6 +197,16 @@ function SetRow({ n, saved, previous, target, onSave, onDelete }) {
           </button>
         )}
       </div>
+      {rpeOpen && (
+        <RpeSheet
+          value={form.rpe}
+          onClose={() => setRpeOpen(false)}
+          onDone={(rpe) => {
+            setForm((f) => ({ ...f, rpe }));
+            setRpeOpen(false);
+          }}
+        />
+      )}
       {error && (
         <p role="alert" className="px-1 pb-1 text-sm text-danger">
           {error}
